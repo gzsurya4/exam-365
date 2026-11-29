@@ -570,6 +570,64 @@ html body .card.uc.tk-X h3{color:#991b1b!important}html body .card.uc.tk-XI h3{c
 #app .card.uc.tk-X,#app.lite .card.uc.tk-X{background:#fecaca!important;background-image:linear-gradient(#fecaca,#fee2e2)!important;border-color:#f87171!important}
 #app .card.uc.tk-XI,#app.lite .card.uc.tk-XI{background:#fef08a!important;background-image:linear-gradient(#fef08a,#fef9c3)!important;border-color:#facc15!important}
 #app .card.uc.tk-XII,#app.lite .card.uc.tk-XII{background:#bbf7d0!important;background-image:linear-gradient(#bbf7d0,#dcfce7)!important;border-color:#4ade80!important}
+
+--nmo:0 1px 3px rgba(47,74,68,.08);--nmi:inset 0 2px 5px rgba(47,74,68,.12);--grad:linear-gradient(135deg,#E4BC3C 0%,#D4A92A 60%,#BE9317 100%);--glow:0 6px 16px rgba(212,169,42,.32);
+background:#DDE8E6!important;color:#2F4A44}
+#app .usr .uinfo .litebtn{display:inline-block;margin:6px 6px 0 0;padding:4px 9px;font-size:10.5px}
+#app .mtop{flex-wrap:nowrap;gap:6px;align-items:center}
+#app .mtop small{display:none}
+#app .mtop .litebtn{margin:0 0 0 auto;padding:4px 8px;font-size:10px}
+#app .mtop .litebtn+.litebtn{margin-left:0}
+#app .mtop b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+#app .mtop .litebtn:first-of-type{margin-left:0}
+@media(max-width:420px){#app .mtop .litebtn{font-size:0;padding:5px 8px}#app .mtop .litebtn::first-letter{font-size:13px}}
+
+/* ===== MATERIAL SOLID MODERN (tanpa glass/blur) ===== */
+#app{background:#F1F5F9!important;--tx:#1E293B;--mu:#64748B;--pr:#1976D2;--pr2:#1565C0;--soft:#E3F0FF;--grad:linear-gradient(#1E88E5,#1976D2);--glow:0 2px 6px rgba(25,118,210,.35);--nmo:0 1px 2px rgba(15,23,42,.06),0 2px 8px rgba(15,23,42,.06);--nmi:inset 0 1px 3px rgba(15,23,42,.15)}
+#app .glass,#app .card,#app .lc,#app .bottom,#app .side,#app .ovl .modal,#app .modal{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1px solid #E2E8F0!important;box-shadow:var(--nmo)!important}
+#app .card,#app .modal,#app .ovl .modal{border-radius:16px!important}
+#app .side{border-radius:20px!important}
+#app .bottom{border-radius:20px!important;box-shadow:0 -2px 12px rgba(15,23,42,.1)!important}
+#app .nav{border-radius:12px;color:#334155}
+#app .nav:hover{background:#F1F5F9}
+#app .nav.on{background:#1976D2;color:#fff;box-shadow:0 2px 6px rgba(25,118,210,.35)}
+#app .nav-h{color:#94A3B8}
+#app .usr{background:#F8FAFC;border:1px solid #E2E8F0;border-radius:14px}
+#app .btn{background:#fff;border:1px solid #CBD5E1;border-radius:10px;box-shadow:none;color:#1E293B}
+#app .btn:hover{background:#F1F5F9}
+#app .btn.pri{background:#1976D2;border:0;color:#fff;box-shadow:0 2px 6px rgba(25,118,210,.35)}
+#app .btn.pri:hover{background:#1565C0;filter:none}
+#app .btn.dan{background:#FEE2E2;color:#B91C1C;border-color:#FECACA}
+#app .btn.sm{border-radius:10px}
+#app .inp{background:#fff;border:1px solid #CBD5E1;border-radius:10px;box-shadow:none}
+#app .inp:focus{border-color:#1976D2;box-shadow:0 0 0 3px rgba(25,118,210,.18)}
+#app .badge{background:#F1F5F9;color:#475569}
+#app .badge.green{background:#DCFCE7;color:#166534}
+#app .badge.blue{background:#DBEAFE;color:#1D4ED8}
+#app .badge.amber{background:#FEF3C7;color:#92400E}
+#app .badge.red{background:#FEE2E2;color:#B91C1C}
+#app .tok,#app .timer{background:#E3F0FF;color:#0D47A1}
+#app .stat:before{background:#E3F0FF;box-shadow:none}
+#app .litebtn{background:#fff;border-color:#CBD5E1;color:#1976D2}
+#app .litebtn.on{background:#1976D2;color:#fff;border-color:#1976D2}
+#app .tabs,#app .seg{background:#E2E8F0;box-shadow:none}
+#app.lite .card,#app.lite .glass,#app.lite .lc,#app.lite .ovl .modal,#app.lite .bottom,#app.lite .side{border:1px solid #E2E8F0!important}
+
+/* ===== KARTU DATA UJIAN per tingkat: solid, jelas, nyaman ===== */
+#app .card.uc{background-image:none!important;border-width:1px!important;border-left-width:6px!important}
+#app .card.uc.tk-X{background:#FFF1F1!important;border-color:#F3B4B4!important;border-left-color:#E53935!important;box-shadow:none!important}
+#app .card.uc.tk-XI{background:#FFF8E1!important;border-color:#F2D98B!important;border-left-color:#F59E0B!important;box-shadow:none!important}
+#app .card.uc.tk-XII{background:#EAF8EF!important;border-color:#A8DDBB!important;border-left-color:#2E9D57!important;box-shadow:none!important}
+#app .card.uc h3{color:#1E293B!important}
+#app .card.uc .spc.t{color:#fff!important;font-weight:700}
+#app .card.uc.tk-X .spc.t{background:#E53935!important}
+#app .card.uc.tk-XI .spc.t{background:#F59E0B!important;color:#3B2A00!important}
+#app .card.uc.tk-XII .spc.t{background:#2E9D57!important}
+#app .card.uc .spc.m{background:#E3F0FF!important;color:#0D47A1!important}
+#app .card.uc .spc.d{background:#fff!important;color:#475569!important;border:1px solid #E2E8F0}
+#app .card.uc .tok{background:#fff;border:1px solid #E2E8F0;color:#0D47A1}
+#app .card.uc .rdd,#app .card.uc summary,#app .card.uc details{background:rgba(255,255,255,.75)!important}
+#app .card.uc .btn{background:#fff}
 </style>
 </head>
 <body>

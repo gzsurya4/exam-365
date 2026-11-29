@@ -550,6 +550,26 @@ html,body{overscroll-behavior:none}
 .spc.t.tk-X{background:#fee2e2!important;color:#b91c1c!important}.spc.t.tk-XI{background:#fef9c3!important;color:#854d0e!important}.spc.t.tk-XII{background:#dcfce7!important;color:#166534!important}
 .uc.isdraft{border-style:dashed;opacity:.92}
 .uc.tk-X{box-shadow:inset 6px 0 0 #ef4444,var(--sh,0 4px 18px rgba(0,80,160,.08))}.uc.tk-XI{box-shadow:inset 6px 0 0 #eab308,var(--sh,0 4px 18px rgba(0,80,160,.08))}.uc.tk-XII{box-shadow:inset 6px 0 0 #22c55e,var(--sh,0 4px 18px rgba(0,80,160,.08))}
+
+/* latar kartu ujian per tingkat */
+.uc.tk-X{background:linear-gradient(#fee2e2,#fff1f1)!important}
+.uc.tk-XI{background:linear-gradient(#fef9c3,#fffbe0)!important}
+.uc.tk-XII{background:linear-gradient(#dcfce7,#f0fdf4)!important}
+.uc.tk-X .spc.t,.uc.tk-X h3{color:#b91c1c}.uc.tk-XI .spc.t{color:#854d0e}.uc.tk-XII .spc.t{color:#166534}
+.uc.tk-X .spc.t{background:#fca5a5!important}.uc.tk-XI .spc.t{background:#fde047!important}.uc.tk-XII .spc.t{background:#86efac!important}
+:root[data-theme=dark] .uc.tk-X{background:linear-gradient(#4c1d1d,#3b1616)!important}
+:root[data-theme=dark] .uc.tk-XI{background:linear-gradient(#4a3f10,#3a3208)!important}
+:root[data-theme=dark] .uc.tk-XII{background:linear-gradient(#14442a,#0f3520)!important}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .uc.tk-X{background:linear-gradient(#4c1d1d,#3b1616)!important}:root:not([data-theme=light]) .uc.tk-XI{background:linear-gradient(#4a3f10,#3a3208)!important}:root:not([data-theme=light]) .uc.tk-XII{background:linear-gradient(#14442a,#0f3520)!important}}
+
+html body .card.uc.tk-X{background:#fecaca!important;background-image:linear-gradient(#fecaca,#fee2e2)!important}
+html body .card.uc.tk-XI{background:#fef08a!important;background-image:linear-gradient(#fef08a,#fef9c3)!important}
+html body .card.uc.tk-XII{background:#bbf7d0!important;background-image:linear-gradient(#bbf7d0,#dcfce7)!important}
+html body .card.uc.tk-X h3{color:#991b1b!important}html body .card.uc.tk-XI h3{color:#854d0e!important}html body .card.uc.tk-XII h3{color:#166534!important}
+
+#app .card.uc.tk-X,#app.lite .card.uc.tk-X{background:#fecaca!important;background-image:linear-gradient(#fecaca,#fee2e2)!important;border-color:#f87171!important}
+#app .card.uc.tk-XI,#app.lite .card.uc.tk-XI{background:#fef08a!important;background-image:linear-gradient(#fef08a,#fef9c3)!important;border-color:#facc15!important}
+#app .card.uc.tk-XII,#app.lite .card.uc.tk-XII{background:#bbf7d0!important;background-image:linear-gradient(#bbf7d0,#dcfce7)!important;border-color:#4ade80!important}
 </style>
 </head>
 <body>
@@ -2327,7 +2347,7 @@ const M = {
     lbl: 'Pengawas', title: r => r.nama,
     sub: r => (r.nip ? 'NIP ' + r.nip : 'Tanpa NIP') + (r.username ? ' · @' + r.username : ' · belum ada akun') + (r.aktif === false ? ' · nonaktif' : '') + ((r.mapelDiampu || []).length ? ' · Mapel: ' + r.mapelDiampu.join(', ') : ''),
     form: (r, edit) => fld('Nama lengkap (beserta gelar)', 'nama', r.nama, { req: 1 }) + fld('NIP (opsional)', 'nip', r.nip) +
-      fld('Username login (huruf kecil, angka, titik, strip)', 'username', r.username || '', { req: 1, attr: edit && r.username ? 'readonly' : 'autocapitalize="none"' }) +
+      fld('Username login (huruf kecil, angka, titik, strip)', 'username', r.username || '', { req: 1, attr: 'autocapitalize="none"' }) +
       fld(edit && r.username ? 'Password baru (kosongkan jika tidak diubah)' : 'Password (min. 6 karakter)', 'password', '', { type: 'password', req: !(edit && r.username), attr: 'autocomplete="new-password"' }) +
       `<div class="fld"><span>Mapel yang diampu <small style="font-weight:400">(menentukan ujian yang nilainya boleh dilihat pengawas)</small></span><div style="display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:6px">${S.data.mapel.map(m => `<label class="chkit"><input type="checkbox" name="mapelDiampu" value="${esc(m.nama)}" ${(r.mapelDiampu || []).some(x => x.toLowerCase() === m.nama.toLowerCase()) ? 'checked' : ''}>${esc(m.nama)}</label>`).join('') || '<small>Belum ada mapel di Data Master → Mapel.</small>'}</div></div>` +
       `<label class="chkit" style="margin-bottom:12px;width:fit-content"><input type="checkbox" name="aktif" ${r.aktif === false ? '' : 'checked'}>Akun aktif</label>`
@@ -2366,12 +2386,13 @@ async function saveRuang(f, fd, rec, edit, id) {
 }
 async function savePengawas(f, fd, rec, edit, id) {
   const nama = f.nama.trim(), nip = (f.nip || '').replace(/\s+/g, '');
-  const username = (edit && rec.username ? rec.username : String(f.username || '').trim().toLowerCase());
+  const username = String(f.username || '').trim().toLowerCase(), oldU = edit && rec.username && rec.username !== username ? rec.username : '';
   if (!USER_RE.test(username)) throw new Error('Username 3–60 karakter: huruf kecil, angka, titik, garis bawah, atau strip.');
   if (S.data.pengawas.some(p => p.nama.toLowerCase() === nama.toLowerCase() && p.id !== id)) throw new Error('Nama pengawas sudah ada.');
   const acc = await DB.get('akunPengawas', username);
   if (acc && acc.pengawasId !== id) throw new Error('Username sudah dipakai pengawas lain.');
-  let salt = acc ? acc.salt : '', hash = acc ? acc.hash : '';
+  const old = oldU ? await DB.get('akunPengawas', oldU) : null;
+  let salt = acc ? acc.salt : (old ? old.salt : ''), hash = acc ? acc.hash : (old ? old.hash : '');
   if (f.password) {
     if (f.password.length < 6) throw new Error('Password minimal 6 karakter.');
     salt = newSalt(); hash = await hashPw(f.password, salt);
@@ -2381,6 +2402,7 @@ async function savePengawas(f, fd, rec, edit, id) {
   let nid = id;
   if (edit) await DB.update('pengawas', id, data); else nid = await DB.add('pengawas', data);
   await DB.set('akunPengawas', username, { pengawasId: nid, nama, nip, salt, hash, aktif });
+  if (oldU) { try { await DB.del('akunPengawas', oldU); } catch (e) { } }
   upsertLocal('pengawas', { ...(edit ? rec : {}), ...data, id: nid });
   return nid;
 }

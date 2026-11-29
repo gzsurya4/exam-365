@@ -1042,15 +1042,40 @@ async function ensureMapel(nama) {
   const list = await BAP.db.list('mapel'), f = list.find(m => m.nama.toLowerCase() === nama.toLowerCase()); if (f) return f;
   const id = await BAP.db.add('mapel', { nama, kode: '' }); BAP.invalidate(); return { id, nama };
 }
-async function syncJadwal(id, base, ruangIds, ruangMap) {
-  const cur = await BAP.db.list('jadwal', [['ujianId', '==', id]]), keep = new Set(ruangIds), blocked = [];
-  for (const j of cur) {
-    if (keep.has(j.ruangId)) await BAP.db.update('jadwal', j.id, base);
-    else if (await BAP.db.get('bap', j.id)) blocked.push(j.ruangNama); else await BAP.db.del('jadwal', j.id);
+const dist = a => [...new Set(a.filter(Boolean))];
+const partsOf = j => j.parts || (j.ujianId ? { [j.ujianId]: { mapelId: j.mapelId || '', mapelNama: j.mapelNama || '', ujianJudul: j.ujianJudul || '', jenisUjian: j.jenisUjian || '', tingkat: ((C.ujian || []).find(x => x.id === j.ujianId) || {}).tingkat || 'SEMUA' } } : {});
+const composeJ = parts => { const ids = Object.keys(parts), v = ids.map(k => parts[k]); return { parts, ujianIds: ids, ujianId: ids[0] || '', mapelId: (v[0] && v[0].mapelId) || '', mapelNama: dist(v.map(x => x.mapelNama)).join(' / '), ujianJudul: dist(v.map(x => x.ujianJudul)).join(' + '), jenisUjian: dist(v.map(x => x.jenisUjian)).join(' / ') }; };
+const tingkatBentrok = (x, y) => !x || !y || x === 'SEMUA' || y === 'SEMUA' || x === y;
+const jMine = (j, id) => j.ujianId === id || (j.ujianIds || []).includes(id);
+// Lepas satu ujian dari jadwal ruang. Bila masih ada ujian lain di ruang/jam yang sama, jadwal dipertahankan (BAP gabungan).
+async function detachFromJadwal(j, id) {
+  const parts = { ...partsOf(j) }; delete parts[id];
+  if (Object.keys(parts).length) { await BAP.db.update('jadwal', j.id, composeJ(parts)); return 'ok'; }
+  if (await BAP.db.get('bap', j.id)) return 'blocked';
+  await BAP.db.del('jadwal', j.id); return 'ok';
+}
+async function jadwalOf(id, tanggals) {
+  let all = []; for (const d of dist(tanggals)) all = all.concat(await BAP.db.list('jadwal', [['tanggal', '==', d]]));
+  all = all.concat(await BAP.db.list('jadwal', [['ujianId', '==', id]]));
+  const seen = new Set(); return all.filter(j => !seen.has(j.id) && seen.add(j.id));
+}
+async function syncJadwal(id, base, ruangIds, ruangMap, oldTanggal) {
+  const part = { mapelId: base.mapelId || '', mapelNama: base.mapelNama || '', ujianJudul: base.ujianJudul || '', jenisUjian: base.jenisUjian || '', tingkat: base.tingkat || 'SEMUA' };
+  const all = await jadwalOf(id, [base.tanggal, oldTanggal]), keep = new Set(ruangIds), blocked = [], skipped = [], done = new Set();
+  for (const j of all.filter(x => jMine(x, id))) {
+    if (j.tanggal === base.tanggal && j.jamKe === base.jamKe && keep.has(j.ruangId)) {
+      const parts = { ...partsOf(j), [id]: part }, solo = Object.keys(parts).length === 1 || j.ujianId === id;
+      await BAP.db.update('jadwal', j.id, { ...(solo ? { jamMulai: base.jamMulai, jamSelesai: base.jamSelesai } : {}), ...composeJ(parts) }); done.add(j.ruangId);
+    } else if (await detachFromJadwal(j, id) === 'blocked') blocked.push(j.ruangNama);
   }
-  const have = new Set(cur.map(j => j.ruangId));
-  for (const rid of ruangIds) if (!have.has(rid)) await BAP.db.set('jadwal', id + '_' + rid, { ...base, ruangId: rid, ruangNama: (ruangMap[rid] || {}).nama || '' });
-  BAP.invalidate(); return blocked;
+  for (const rid of ruangIds) if (!done.has(rid)) {
+    const host = all.find(j => j.tanggal === base.tanggal && j.jamKe === base.jamKe && j.ruangId === rid && !jMine(j, id));
+    if (host) {
+      if (await BAP.db.get('bap', host.id)) { skipped.push((ruangMap[rid] || {}).nama || host.ruangNama); continue; }
+      await BAP.db.update('jadwal', host.id, composeJ({ ...partsOf(host), [id]: part }));
+    } else await BAP.db.set('jadwal', id + '_' + rid, { tanggal: base.tanggal, jamKe: base.jamKe, jamMulai: base.jamMulai, jamSelesai: base.jamSelesai, ruangId: rid, ruangNama: (ruangMap[rid] || {}).nama || '', ...composeJ({ [id]: part }) });
+  }
+  BAP.invalidate(); return { blocked, skipped };
 }
 
 const TIPE = { ASAS: 'Asesmen Sumatif Akhir Semester (ASAS)', ASAT: 'Asesmen Sumatif Tengah Semester (ASAT)', PSAJ: 'Penilaian Sumatif Akhir Jenjang (PSAJ)', UB: 'Ulangan Bersama (UB)' };
@@ -1086,7 +1111,7 @@ function drawUjian(full) {
   const tipeSet = [...new Set([...Object.keys(TIPE), ...uj.map(u => u.tipe).filter(Boolean)])];
   const names = u => (S.jmap[u.id] || []).map(j => j.ruangNama).sort((x, y) => x.localeCompare(y, 'id', { numeric: true }));
   const card = u => { const st = UJB[ujStatus(u, now)], a = S.adm[u.id] || {}, arsip = u.selesai < now;
-    return `<div class="card uc"><div class="row" style="justify-content:space-between;align-items:flex-start"><h3>${esc(u.judul)}</h3>${badge(st[0], st[1])}</div><div class="meta">${subline(u)}<span>${fmtDT(u.mulai)} &rarr; ${fmtDT(u.selesai)}${u.jamKe ? ' &bull; Jam ke-' + u.jamKe : ''}</span>${ruangDD(names(u))}</div>${arsip ? '' : `<div class="tokrow"><span class="mu">Token</span><span class="tok" data-tk="${u.id}">${esc(a.token || '-')}</span><small class="cd mu" data-cd="${u.id}"></small><button class="ib" data-act="uCopy" data-id="${u.id}" title="Salin token">${ic('copy', 16)}</button><button class="ib" data-act="uTok" data-id="${u.id}" title="Buat token baru">${ic('refresh', 16)}</button></div><div class="tokrow"><span class="mu">Token keluar</span><span class="tok out" id="to_${u.id}">${esc(a.keluar || '-')}</span><button class="ib" data-act="uCopyOut" data-id="${u.id}" title="Salin token keluar">${ic('copy', 16)}</button><button class="ib" data-act="uTokOut" data-id="${u.id}" title="Buat token keluar baru">${ic('refresh', 16)}</button></div>`}<div class="row end" style="margin-top:10px;flex-wrap:wrap">${arsip ? `<button class="btn sm" data-act="uNilai" data-id="${u.id}">${ic('award', 15)}Rekap nilai</button><button class="btn sm" data-act="goPantau" data-id="${u.id}">${ic('activity', 15)}Pantauan</button><button class="btn sm" data-act="uArsipkan" data-id="${u.id}">${ic('archive', 15)}Arsipkan</button>` : ''}<button class="btn sm" data-act="uEdit" data-id="${u.id}">${ic('edit', 15)}Ubah</button><button class="btn sm" data-act="uDel" data-id="${u.id}">${ic('trash', 15)}Hapus</button></div></div>`; };
+    return `<div class="card uc"><div class="row" style="justify-content:space-between;align-items:flex-start"><h3>${esc(u.judul)}</h3>${badge(st[0], st[1])}</div><div class="meta">${subline(u)}<span>${fmtDT(u.mulai)} &rarr; ${fmtDT(u.selesai)}${u.jamKe ? ' &bull; Jam ke-' + u.jamKe : ''}</span>${ruangDD(names(u))}</div>${arsip ? '' : `<div class="tokrow"><span class="mu">Token</span><span class="tok" data-tk="${u.id}">${esc(a.token || '-')}</span><small class="cd mu" data-cd="${u.id}"></small><button class="ib" data-act="uCopy" data-id="${u.id}" title="Salin token">${ic('copy', 16)}</button><button class="ib" data-act="uTok" data-id="${u.id}" title="Buat token baru">${ic('refresh', 16)}</button></div><div class="tokrow"><span class="mu">Token keluar</span><span class="tok out" id="to_${u.id}">${esc(a.keluar || '-')}</span><button class="ib" data-act="uCopyOut" data-id="${u.id}" title="Salin token keluar">${ic('copy', 16)}</button><button class="ib" data-act="uTokOut" data-id="${u.id}" title="Buat token keluar baru">${ic('refresh', 16)}</button></div>`}<div class="row end" style="margin-top:10px;flex-wrap:wrap">${arsip ? `<button class="btn sm" data-act="uNilai" data-id="${u.id}">${ic('award', 15)}Rekap nilai</button><button class="btn sm" data-act="goPantau" data-id="${u.id}">${ic('activity', 15)}Pantauan</button><button class="btn sm" data-act="uArsipkan" data-id="${u.id}">${ic('archive', 15)}Arsipkan</button>` : ''}<button class="btn sm" data-act="uEdit" data-id="${u.id}">${ic('edit', 15)}Ubah</button><button class="btn sm" data-act="uDup" data-id="${u.id}" title="Salin data ujian ini">${ic('copy', 15)}Salin</button><button class="btn sm" data-act="uDel" data-id="${u.id}">${ic('trash', 15)}Hapus</button></div></div>`; };
   let body;
   if (!L.length) body = empty(S.uMode === 'selesai' ? 'Tidak ada ujian selesai yang belum diarsipkan.' : 'Tidak ada ujian pada filter ini.');
   else {
@@ -1094,7 +1119,7 @@ function drawUjian(full) {
   }
   const filt = `<div class="card ufilt"><div class="seg">${modes.map(([k, n]) => `<button class="${S.uMode === k ? 'on' : ''}" data-act="uMode" data-m="${k}">${n} <small>${cnt(k)}</small></button>`).join('')}</div>
   <div class="row wrap gap" style="margin-top:10px">${S.uMode === 'hari' ? `<input class="inp" type="date" data-inp="uTg" value="${S.uTg}" style="max-width:170px">` : ''}<select class="inp" data-inp="uTk" style="max-width:170px"><option value="">Semua tingkat</option>${['X', 'XI', 'XII'].map(t => `<option value="${t}" ${S.uTk === t ? 'selected' : ''}>Kelas ${t}</option>`).join('')}</select><select class="inp" data-inp="uTp" style="max-width:260px"><option value="">Semua tipe ujian</option>${tipeSet.map(t => `<option value="${esc(t)}" ${S.uTp === t ? 'selected' : ''}>${esc(t)}${TIPE[t] ? ' — ' + esc(TIPE[t].replace(/ \(.*/, '')) : ''}</option>`).join('')}<option value="-" ${S.uTp === '-' ? 'selected' : ''}>Tanpa tipe</option></select><div class="sr">${ic('search', 16)}<input class="inp" id="uq" placeholder="Cari judul atau mapel" data-inp="uq" value="${esc(S.uq)}"></div></div></div>`;
-  if (full || !$('#ulist')) el.innerHTML = `<div class="ph"><h2>Data Ujian</h2><button class="btn pri" data-act="uAdd">${ic('plus', 16)}Tambah Ujian</button></div><p class="mu" style="margin:-6px 0 14px">Satu data ujian sekaligus membuat jadwal ruang untuk pengawas dan BAP. Ujian yang sudah selesai bisa dipindahkan ke menu Arsip Ujian dengan tombol Arsipkan.</p><div id="ufilt"></div><div id="ulist"></div>`;
+  if (full || !$('#ulist')) el.innerHTML = `<div class="ph"><h2>Data Ujian</h2><div class="row wrap gap">${readDraft() ? `<button class="btn" data-act="uAdd">${ic('edit', 16)}Lanjutkan draf${readDraft().v.j ? ': ' + esc(readDraft().v.j.slice(0, 24)) : ''}</button>` : ''}<button class="btn pri" data-act="uAdd">${ic('plus', 16)}Tambah Ujian</button></div></div><p class="mu" style="margin:-6px 0 14px">Satu data ujian sekaligus membuat jadwal ruang untuk pengawas dan BAP. Ujian yang sudah selesai bisa dipindahkan ke menu Arsip Ujian dengan tombol Arsipkan.</p><div id="ufilt"></div><div id="ulist"></div>`;
   const keep = document.activeElement && document.activeElement.id === 'uq';
   $('#ufilt').innerHTML = filt; $('#ulist').innerHTML = body;
   if (keep) { const i = $('#uq'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
@@ -1138,18 +1163,43 @@ ACT.uArsipCsv = () => {
   const L = (C.ujian || []).filter(u => u.arsip).sort((x, y) => y.mulai - x.mulai);
   download('arsip-ujian.csv', csvLine(['judul', 'tipe', 'mapel', 'tingkat', 'tanggal', 'jam_ke', 'durasi_menit', 'ruang']) + '\n' + L.map(u => csvLine([u.judul, u.tipe || '', u.mapel, u.tingkat || 'SEMUA', dStr(u.mulai), u.jamKe || '', u.durasiMenit, (u.ruangNama || []).join(' | ')])).join('\n'));
 };
-function ujianForm(u) {
+
+/* ---- Draf ujian (disimpan di perangkat ini sebelum ujian disimpan) ---- */
+const DRAFT_KEY = 'nx_draft_ujian';
+function readDraft() { try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); return d && d.v ? d : null; } catch { return null; } }
+function saveDraft(F, quiet) {
+  const f = new FormData(F), v = {}; for (const k of new Set([...f.keys()])) v[k] = k === 'rg' ? f.getAll('rg') : f.get(k);
+  v.a = F.querySelector('[name=a]').checked ? '1' : '';
+  if (!(v.j || v.m || (v.f || '').trim())) return;
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ t: Date.now(), v })); if (!quiet) toast('Draf disimpan di perangkat ini.'); } catch { if (!quiet) toast('Draf tidak dapat disimpan (penyimpanan browser penuh/diblokir).', 'er'); }
+}
+function applyDraft(F, v) {
+  Object.keys(v).forEach(k => { if (k === 'rg' || k === 'a') return; const el = F.elements[k]; if (el && 'value' in el) { el.value = v[k]; if (el.tagName === 'SELECT') el.dispatchEvent(new Event('change')); } });
+  F.querySelectorAll('[name=rg]').forEach(c => c.checked = (v.rg || []).includes(c.value)); const ak = F.querySelector('[name=a]'); if (ak) ak.checked = !!v.a;
+}
+const dropDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch { } };
+ACT.uDraftSave = b => { const F = b.closest('form'); if (F) saveDraft(F); };
+ACT.uDraftDrop = b => { dropDraft(); const F = b.closest('form'); if (F) { F.reset(); F.querySelectorAll('[name=rg]').forEach(c => c.checked = false); } const n = $('#drnote'); if (n) n.remove(); toast('Draf dibuang.'); };
+ACT.uDup = b => { const u = C.ujian.find(x => x.id === b.dataset.id); if (u) ujianForm(null, u); };
+function ujianForm(u, src) {
+  const s0 = u || src || null; const draft = (!u && !src) ? readDraft() : null;
   const a = u ? (S.adm[u.id] || {}) : {}; const now = Date.now();
-  const mulai = u?.mulai || now, selesai = u?.selesai || now + 7200000;
-  const tg = u?.tanggal || dStr(mulai), jm = u?.jamMulai || tStr(mulai), js = u?.jamSelesai || tStr(selesai);
-  const pilih = new Set(u ? (S.jmap[u.id] || []).map(j => j.ruangId) : []);
-  const w = openModal(u ? 'Ubah Ujian' : 'Tambah Ujian', `<form id="uf" class="form"><label>Judul ujian<input class="inp" name="j" required value="${esc(u?.judul || '')}"></label><label>Mata pelajaran<input class="inp" name="m" required list="mapeldl" placeholder="Pilih dari Data Master atau ketik baru" value="${esc(u?.mapel || '')}"><datalist id="mapeldl">${(S.mapelList || []).map(m => `<option value="${esc(m)}">`).join('')}</datalist></label><label>Tipe ujian<select class="inp" name="tp" style="width:100%" onchange="this.parentNode.querySelector('input').style.display=this.value==='LAIN'?'block':'none'"><option value="">- Pilih tipe -</option>${Object.keys(TIPE).map(k => `<option value="${k}" ${u?.tipe === k ? 'selected' : ''}>${esc(TIPE[k])}</option>`).join('')}<option value="LAIN" ${u?.tipe && !TIPE[u.tipe] ? 'selected' : ''}>Lainnya (ketik sendiri)</option></select><input class="inp" name="tl" placeholder="mis. Ujian Praktik" style="margin-top:6px;display:${u?.tipe && !TIPE[u.tipe] ? 'block' : 'none'}" value="${u?.tipe && !TIPE[u.tipe] ? esc(u.tipe) : ''}"></label>
-  <label>Peserta ujian (tingkat)<select class="inp" name="t" style="width:100%">${['X', 'XI', 'XII', 'SEMUA'].map(t => `<option value="${t}" ${(u?.tingkat || 'X') === t ? 'selected' : ''}>${t === 'SEMUA' ? 'Semua tingkat' : 'Kelas ' + t}</option>`).join('')}</select></label>
-  <div class="two"><label>Tanggal<input class="inp" type="date" name="tg" required value="${tg}"></label><label>Jam ke-<select class="inp" name="jk" required style="width:100%"><option value="">Pilih</option>${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${u?.jamKe === i + 1 ? 'selected' : ''}>Jam ke-${i + 1}</option>`).join('')}</select></label></div>
+  const mulai = s0?.mulai || now, selesai = s0?.selesai || now + 7200000;
+  const tg = s0?.tanggal || dStr(mulai), jm = s0?.jamMulai || tStr(mulai), js = s0?.jamSelesai || tStr(selesai);
+  const pilih = new Set(s0 ? (S.jmap[s0.id] || []).map(j => j.ruangId) : []); const af = u ? a : (src ? (S.adm[src.id] || {}) : {});
+  const w = openModal(u ? 'Ubah Ujian' : src ? 'Salin Ujian' : 'Tambah Ujian', `<form id="uf" class="form">${src ? `<div class="note info" style="margin:0">Salinan dari <b>${esc(src.judul)}</b>. Ubah tingkat, jam ke-, ruang, dan link Forms bila perlu, lalu simpan. Token dibuat baru.</div>` : ''}${draft ? `<div class="note info" id="drnote" style="margin:0">Draf dipulihkan (${fmtDT(draft.t)}). <button type="button" class="btn sm" data-act="uDraftDrop">Buang draf</button></div>` : ''}<label>Judul ujian<input class="inp" name="j" required value="${esc(s0?.judul || '')}"></label><label>Mata pelajaran<input class="inp" name="m" required list="mapeldl" placeholder="Pilih dari Data Master atau ketik baru" value="${esc(s0?.mapel || '')}"><datalist id="mapeldl">${(S.mapelList || []).map(m => `<option value="${esc(m)}">`).join('')}</datalist></label><label>Tipe ujian<select class="inp" name="tp" style="width:100%" onchange="this.parentNode.querySelector('input').style.display=this.value==='LAIN'?'block':'none'"><option value="">- Pilih tipe -</option>${Object.keys(TIPE).map(k => `<option value="${k}" ${s0?.tipe === k ? 'selected' : ''}>${esc(TIPE[k])}</option>`).join('')}<option value="LAIN" ${s0?.tipe && !TIPE[u.tipe] ? 'selected' : ''}>Lainnya (ketik sendiri)</option></select><input class="inp" name="tl" placeholder="mis. Ujian Praktik" style="margin-top:6px;display:${s0?.tipe && !TIPE[u.tipe] ? 'block' : 'none'}" value="${s0?.tipe && !TIPE[u.tipe] ? esc(u.tipe) : ''}"></label>
+  <label>Peserta ujian (tingkat)<select class="inp" name="t" style="width:100%">${['X', 'XI', 'XII', 'SEMUA'].map(t => `<option value="${t}" ${(s0?.tingkat || 'X') === t ? 'selected' : ''}>${t === 'SEMUA' ? 'Semua tingkat' : 'Kelas ' + t}</option>`).join('')}</select></label>
+  <div class="two"><label>Tanggal<input class="inp" type="date" name="tg" required value="${tg}"></label><label>Jam ke-<select class="inp" name="jk" required style="width:100%"><option value="">Pilih</option>${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${s0?.jamKe === i + 1 ? 'selected' : ''}>Jam ke-${i + 1}</option>`).join('')}</select></label></div>
   <div class="two"><label>Jam mulai<input class="inp" type="time" name="jm" required value="${jm}"></label><label>Jam selesai<input class="inp" type="time" name="js" required value="${js}"></label></div>
-  <label>Durasi pengerjaan (menit)<input class="inp" type="number" name="d" min="1" max="600" required value="${u?.durasiMenit || 60}"></label>
+  <label>Durasi pengerjaan (menit)<input class="inp" type="number" name="d" min="1" max="600" required value="${s0?.durasiMenit || 60}"></label>
   <div class="fldset"><b>Ruang ujian</b><small class="mu"> &mdash; menjadi jadwal pengawas dan BAP</small><label class="ck" style="margin:8px 0;font-weight:700"><input type="checkbox" id="rall" onchange="this.closest('.fldset').querySelectorAll('input[name=rg]').forEach(c=>c.checked=this.checked)"> Pilih semua ruang</label><div class="rchk">${(S.ruangFull || []).map(r => `<label class="ck"><input type="checkbox" name="rg" value="${esc(r.id)}" ${pilih.has(r.id) ? 'checked' : ''}> ${esc(r.nama)}</label>`).join('') || '<span class="mu">Belum ada ruang. Tambahkan di Data Master &rarr; Ruang.</span>'}</div></div>
-  <label>Link / kode embed Microsoft Forms<textarea class="inp" name="f" rows="3" required placeholder="Tempel kode embed (iframe) atau link dari Share &rarr; Embed di Microsoft Forms">${esc(a.formUrl || '')}</textarea></label>${tokMode() === 'manual' ? `<label>Token masuk (mode manual, 4-12 huruf/angka)<input class="inp" name="tm" maxlength="12" placeholder="Kosongkan untuk dibuat acak" value="${esc(a.seed ? '' : (a.token || ''))}" style="text-transform:uppercase"></label>` : ''}<label>Token keluar (dipakai peserta saat menekan Keluar / Selesai)<input class="inp" name="tk" maxlength="12" placeholder="Kosongkan untuk dibuat acak" value="${esc(a.keluar || '')}" style="text-transform:uppercase"></label><label class="ck"><input type="checkbox" name="a" ${(u ? u.aktif : true) ? 'checked' : ''}> Ujian aktif (dapat diakses sesuai jadwal)</label><div class="row end"><button type="button" class="btn ghost" data-close>Batal</button><button class="btn pri">Simpan</button></div></form>`, { wide: true });
+  <label>Link / kode embed Microsoft Forms<textarea class="inp" name="f" rows="3" required placeholder="Tempel kode embed (iframe) atau link dari Share &rarr; Embed di Microsoft Forms">${esc(af.formUrl || '')}</textarea></label>${tokMode() === 'manual' ? `<label>Token masuk (mode manual, 4-12 huruf/angka)<input class="inp" name="tm" maxlength="12" placeholder="Kosongkan untuk dibuat acak" value="${esc(a.seed ? '' : (a.token || ''))}" style="text-transform:uppercase"></label>` : ''}<label>Token keluar (dipakai peserta saat menekan Keluar / Selesai)<input class="inp" name="tk" maxlength="12" placeholder="Kosongkan untuk dibuat acak" value="${esc(a.keluar || '')}" style="text-transform:uppercase"></label><label class="ck"><input type="checkbox" name="a" ${(s0 ? s0.aktif : true) ? 'checked' : ''}> Ujian aktif (dapat diakses sesuai jadwal)</label><div class="row end"><button type="button" class="btn ghost" data-close>Batal</button>${u ? '' : '<button type="button" class="btn" data-act="uDraftSave">Simpan draf</button>'}<button class="btn pri">Simpan</button></div></form>`, { wide: true });
+  if (!u) {
+    const F = $('#uf', w); if (draft) applyDraft(F, draft.v);
+    let tm; const sv = () => { clearTimeout(tm); tm = setTimeout(() => saveDraft(F, true), 500); };
+    F.addEventListener('input', sv); F.addEventListener('change', sv);
+    F._saveDraft = () => saveDraft(F);
+  }
   $('#uf', w).onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
     const tgl = f.get('tg'), mulaiT = new Date(tgl + 'T' + f.get('jm')).getTime(), selesaiT = new Date(tgl + 'T' + f.get('js')).getTime();
@@ -1159,12 +1209,13 @@ function ujianForm(u) {
       try {
         const id = u?.id || newId(), token = a.token || genToken(), aktif = !!f.get('a'), tingkat = f.get('t'), jamKe = +f.get('jk'), tipe = f.get('tp') === 'LAIN' ? String(f.get('tl') || '').trim() : String(f.get('tp') || '');
         const ruangIds = f.getAll('rg'), rm = Object.fromEntries((S.ruangFull || []).map(r => [r.id, r])), mapelNama = f.get('m').trim(), judul = f.get('j').trim();
-        for (const j of await BAP.db.list('jadwal', [['tanggal', '==', tgl]])) if (j.ujianId !== id && j.jamKe === jamKe && ruangIds.includes(j.ruangId)) throw new Error('Bentrok jadwal: ' + j.ruangNama + ' sudah dipakai ' + j.mapelNama + ' pada jam ke-' + jamKe + ' tanggal tersebut.');
+        const bad = []; for (const j of await BAP.db.list('jadwal', [['tanggal', '==', tgl]])) { if (jMine(j, id) || j.jamKe !== jamKe || !ruangIds.includes(j.ruangId)) continue; const px = Object.values(partsOf(j)).find(p => tingkatBentrok(p.tingkat, tingkat)); if (px) bad.push(j.ruangNama + ' (' + px.mapelNama + ', ' + (px.tingkat === 'SEMUA' ? 'semua tingkat' : 'kelas ' + px.tingkat) + ')'); }
+        if (bad.length) throw new Error('Bentrok jam ke-' + jamKe + ': ' + bad.slice(0, 4).join('; ') + (bad.length > 4 ? '; dll' : '') + '. Satu ruang hanya bisa dipakai bersama bila tingkat kelasnya berbeda (misal X dan XI); ruang yang sama dengan tingkat yang sama harus beda jam ke-.');
         const mp = await ensureMapel(mapelNama);
         await DB.saveUjian(id, { judul, mapel: mapelNama, mapelId: mp.id, tanggal: tgl, jamKe, jamMulai: f.get('jm'), jamSelesai: f.get('js'), ruangIds, ruangNama: ruangIds.map(r => (rm[r] || {}).nama || ''), mulai: mulaiT, selesai: selesaiT, durasiMenit: +f.get('d'), aktif, tingkat, tipe, adaKeluar: true, lingkup: aktif ? tingkat : 'NONAKTIF' });
         await applyToken({ id, judul, mulai: mulaiT, selesai: selesaiT }, u ? S.adm[id] : {}, url, false, { tokMasuk: f.get('tm'), tokKeluar: f.get('tk') });
-        const blocked = await syncJadwal(id, { tanggal: tgl, jamKe, jamMulai: f.get('jm'), jamSelesai: f.get('js'), mapelId: mp.id, mapelNama, ujianId: id, ujianJudul: judul, jenisUjian: tipe ? tipeLbl(tipe) : '' }, ruangIds, rm);
-        w.remove(); toast(blocked.length ? 'Ujian disimpan. Ruang ' + blocked.join(', ') + ' tidak dilepas karena sudah punya BAP.' : 'Ujian dan jadwal ruang disimpan.'); PAGES.ujian();
+        const blocked = await syncJadwal(id, { tanggal: tgl, jamKe, jamMulai: f.get('jm'), jamSelesai: f.get('js'), mapelId: mp.id, mapelNama, ujianId: id, ujianJudul: judul, jenisUjian: tipe ? tipeLbl(tipe) : '', tingkat }, ruangIds, rm, u?.tanggal);
+        if (!u) dropDraft(); w.remove(); const msg = []; if (blocked.blocked.length) msg.push('Ruang ' + blocked.blocked.join(', ') + ' tidak dilepas karena sudah punya BAP.'); if (blocked.skipped.length) msg.push('Ruang ' + blocked.skipped.join(', ') + ' sudah punya BAP, tidak digabung.'); toast(msg.length ? 'Ujian disimpan. ' + msg.join(' ') : 'Ujian dan jadwal ruang disimpan.'); PAGES.ujian();
       } catch (x) { toast('Gagal menyimpan: ' + x.message, 'er'); }
     });
   };
@@ -1184,13 +1235,14 @@ ACT.uTok = async b => {
 };
 ACT.uDel = async b => {
   const u = C.ujian.find(x => x.id === b.dataset.id); if (!u) return;
-  const jd = await BAP.db.list('jadwal', [['ujianId', '==', u.id]]);
-  for (const j of jd) if (await BAP.db.get('bap', j.id)) return toast('Ujian ini sudah punya BAP. Hapus BAP-nya di Rekap BAP terlebih dulu.', 'er');
+  const jd = (await jadwalOf(u.id, [u.tanggal])).filter(j => jMine(j, u.id));
+  for (const j of jd) if (Object.keys(partsOf(j)).length < 2 && await BAP.db.get('bap', j.id)) return toast('Ujian ini sudah punya BAP. Hapus BAP-nya di Rekap BAP terlebih dulu.', 'er');
   if (!await confirmBox(`Hapus ujian "${u.judul}" beserta jadwal ruang, sesi, nilai, dan log pelanggarannya?`, 'Hapus')) return;
   try {
     const a = S.adm[u.id] || {}; for (const h of (a.aksesIds || (a.token ? [await sha256(u.id + ':' + a.token)] : []))) { try { await DB.deleteAkses(h); } catch { } }
     const k = await kodePengawas(); if (k) { try { await BAP.db.del('tokenView', await tvId(u.id, k)); } catch { } }
-    for (const j of jd) await BAP.db.del('jadwal', j.id);
+    for (const j of jd) await detachFromJadwal(j, u.id);
+    if (a.keluarId) { try { await DB.deleteAkses(a.keluarId); } catch { } }
     await DB.deleteUjian(u.id); BAP.invalidate(); toast('Ujian dihapus.'); PAGES.ujian();
   } catch (x) { toast('Gagal menghapus: ' + x.message, 'er'); }
 };
@@ -2669,7 +2721,7 @@ async function openBapForm(jadwalId) {
   if (!j && !ex) { toast('Jadwal tidak ditemukan.', 'err'); return; }
   if (ex) {
     const F = { ...clone(ex), jadwalId, kehadiranMap: {}, siswaKelas: {}, dirty: false };
-    F.ttd = F.ttd || ''; F.ttd2 = F.ttd2 || ''; F.openK = {}; F.pengawasId = F.pengawasId || ''; F.pengawas2Id = F.pengawas2Id || ''; F.jamKe = F.jamKe || ''; F.ujianId = F.ujianId || (j && j.ujianId) || '';
+    F.ttd = F.ttd || ''; F.ttd2 = F.ttd2 || ''; F.openK = {}; F.pengawasId = F.pengawasId || ''; F.pengawas2Id = F.pengawas2Id || ''; F.jamKe = F.jamKe || ''; F.ujianId = F.ujianId || (j && j.ujianId) || ''; F.ujianIds = (j && j.ujianIds) || F.ujianIds || (F.ujianId ? [F.ujianId] : []);
     (ex.kehadiran || []).forEach(r => {
       F.kehadiranMap[r.siswaId] = { status: r.status, ket: r.ket || '' };
       (F.siswaKelas[r.kelas] = F.siswaKelas[r.kelas] || []).push({ siswaId: r.siswaId, nis: r.nis, nama: r.nama, kelas: r.kelas });
@@ -2686,7 +2738,7 @@ async function applyUjian(F, rows) {
   const notes = [];
   await Promise.all(rows.map(async r => {
     let sesi;
-    try { sesi = await BR.getSesi(F.ujianId, pidOf(r.nis)); } catch (e) { return; }
+    for (const uid of (F.ujianIds && F.ujianIds.length ? F.ujianIds : [F.ujianId])) { try { sesi = await BR.getSesi(uid, pidOf(r.nis)); } catch (e) { continue; } if (sesi) break; }
     const m = F.kehadiranMap[r.siswaId]; if (!m) return;
     if (!sesi) return; // default: semua siswa hadir; pengawas hanya menandai yang tidak hadir
     if (sesi.status === 'terkunci') notes.push(`${r.nama} (${r.kelas}) terkunci karena ${sesi.pelanggaran || 0} pelanggaran`);
@@ -2795,7 +2847,7 @@ function collectBap() {
     jamKe: numOrNull(F.jamKe), kelas: [...F.kelas], rekapKelas: rekap, jumlahSeharusnya: tot, hadir: hd, tidakHadir: tot - hd, kehadiran,
     mulai: F.mulai, selesai: F.selesai, ttd: F.ttd || '', ttd2: F.pengawas2Id ? F.ttd2 || '' : '',
     catatan: (F.catatan || '').trim(), pengawasId: F.pengawasId || '', pengawasNama: p1.nama, pengawasNip: p1.nip,
-    pengawas2Id: F.pengawas2Id || '', pengawas2: p2.nama, pengawas2Nip: p2.nip, status: F.status, ujianId: F.ujianId || ''
+    pengawas2Id: F.pengawas2Id || '', pengawas2: p2.nama, pengawas2Nip: p2.nip, status: F.status, ujianId: F.ujianId || '', ujianIds: F.ujianIds || []
   };
 }
 function validateBap(fin) {

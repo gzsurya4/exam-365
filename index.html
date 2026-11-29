@@ -662,7 +662,7 @@ Object.assign(ICON, {
 const ic = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[n] || ''}</svg>`;
 
 /* ===================== STATE ===================== */
-const CFG0 = { namaSekolah: '', maxPelanggaran: 3, penalti1: 1, penalti2: 5, tokenRotasi: 20, antiDual: true, antiDebug: true, watermark: true, wajibFullscreen: true, tampilNilai: true, tataTertib: 'Kerjakan ujian dengan jujur dan mandiri.\nJangan berpindah tab, jendela, atau aplikasi lain selama ujian.\nJangan keluar dari mode layar penuh.\nPelanggaran melebihi batas akan mengunci ujian Anda dan perlu dibuka oleh pengawas.' };
+const CFG0 = { namaSekolah: '', maxPelanggaran: 3, penalti1: 1, penalti2: 5, tokenRotasi: 20, tokenMode: 'otomatis', tokenKeluar: true, antiDual: true, antiDebug: true, watermark: true, wajibFullscreen: true, tampilNilai: true, tataTertib: 'Kerjakan ujian dengan jujur dan mandiri.\nJangan berpindah tab, jendela, atau aplikasi lain selama ujian.\nJangan keluar dari mode layar penuh.\nPelanggaran melebihi batas akan mengunci ujian Anda dan perlu dibuka oleh pengawas.' };
 const S = { role: null, user: null, page: '', pg: 1, q: '', fk: '', fst: '', offset: 0, cfg: { ...CFG0 }, deviceId: Math.random().toString(36).slice(2) + Date.now().toString(36), draw: null };
 const C = { peserta: null, ujian: null };
 let DB, AUTH, X = null;
@@ -998,7 +998,9 @@ async function kodePengawas() { if (S.kp === undefined) { const d = await BAP.db
 const tvId = (id, kode) => sha256('tv:' + id + ':' + kode);
 const ALF = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 async function tokenAt(seed, i) { const h = await sha256('tk:' + seed + ':' + i); let t = ''; for (let k = 0; k < 6; k++) t += ALF[parseInt(h.substr(k * 2, 2), 16) % ALF.length]; return t; }
-const rotMs = () => Math.max(0, +S.cfg.tokenRotasi || 0) * 60000;
+const tokMode = () => S.cfg.tokenMode || ((+S.cfg.tokenRotasi || 0) > 0 ? 'otomatis' : 'manual');
+const rotMs = () => tokMode() === 'otomatis' ? Math.max(1, +S.cfg.tokenRotasi || 20) * 60000 : 0;
+const normTok = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 function slotsOf(u, rot) {
   if (!rot) return [{ i: 0, dari: u.mulai, sampai: u.selesai }];
   const n = Math.max(1, Math.min(80, Math.ceil((u.selesai - u.mulai) / rot)));
@@ -1006,20 +1008,27 @@ function slotsOf(u, rot) {
 }
 // Token berganti otomatis: seed rahasia + nomor slot waktu -> token. Dokumen akses dibuat per slot dengan jendela waktu (dari/sampai)
 // yang ditegakkan oleh Firestore Rules, sehingga token lama benar-benar kedaluwarsa tanpa server.
-async function applyToken(u, a0, formUrl, renew) {
-  a0 = a0 || {}; const rot = rotMs(), id = u.id;
+async function applyToken(u, a0, formUrl, renew, opt) {
+  a0 = a0 || {}; opt = opt || {}; const rot = rotMs(), id = u.id;
   const seed = rot ? ((!renew && a0.seed) ? a0.seed : genToken() + genToken()) : '';
-  const fixedTok = rot ? '' : ((!renew && a0.token && !a0.seed) ? a0.token : genToken());
+  const manual = normTok(opt.tokMasuk);
+  if (!rot && manual && (manual.length < 4 || manual.length > 12)) throw new Error('Token masuk manual harus 4 sampai 12 huruf/angka.');
+  const fixedTok = rot ? '' : (manual || ((!renew && a0.token && !a0.seed) ? a0.token : genToken()));
   const slots = slotsOf(u, rot), ids = [], tokens = [];
   for (const sl of slots) { const tk = rot ? await tokenAt(seed, sl.i) : fixedTok; tokens.push(tk); ids.push(await sha256(id + ':' + tk)); }
   const old = a0.aksesIds || (a0.token ? [await sha256(id + ':' + a0.token)] : []);
   for (const h of old) if (!ids.includes(h)) { try { await DB.deleteAkses(h); } catch { } }
   for (let k = 0; k < slots.length; k++) await DB.saveAkses(ids[k], rot ? { ujianId: id, formUrl, dari: slots[k].dari, sampai: slots[k].sampai } : { ujianId: id, formUrl });
-  const a = { token: tokens[0], formUrl, seed, rot: rot / 60000, aksesIds: ids };
+  // Token keluar (tetap per ujian): dipakai peserta saat menekan Keluar / Selesai.
+  const kIn = normTok(opt.tokKeluar); if (kIn && (kIn.length < 4 || kIn.length > 12)) throw new Error('Token keluar harus 4 sampai 12 huruf/angka.');
+  const kTok = kIn || a0.keluar || genToken(), kId = await sha256(id + ':OUT:' + kTok);
+  if (a0.keluarId && a0.keluarId !== kId) { try { await DB.deleteAkses(a0.keluarId); } catch { } }
+  await DB.saveAkses(kId, { ujianId: id, kind: 'keluar' });
+  const a = { token: tokens[0], formUrl, seed, rot: rot / 60000, aksesIds: ids, keluar: kTok, keluarId: kId };
   await DB.saveUjianAdmin(id, a); await syncTokenView(u, a); return a;
 }
-async function syncTokenView(u, a) { const k = await kodePengawas(); if (!k) return; await BAP.db.set('tokenView', await tvId(u.id, k), { ujianId: u.id, judul: u.judul, rot: a.rot || 0, seed: a.seed || '', token: a.seed ? '' : a.token, mulai: u.mulai, selesai: u.selesai, berlaku: u.selesai + 2 * 3600000 }); }
-async function resyncAllTokens() { const uj = await loadUjian(true); let n = 0; for (const u of uj) { const a = await DB.getUjianAdmin(u.id); if (a && a.formUrl) { await applyToken(u, a, a.formUrl, false); n++; } } return n; }
+async function syncTokenView(u, a) { const k = await kodePengawas(); if (!k) return; await BAP.db.set('tokenView', await tvId(u.id, k), { ujianId: u.id, judul: u.judul, rot: a.rot || 0, seed: a.seed || '', token: a.seed ? '' : a.token, keluar: a.keluar || '', mulai: u.mulai, selesai: u.selesai, berlaku: u.selesai + 2 * 3600000 }); }
+async function resyncAllTokens() { const uj = await loadUjian(true); let n = 0; for (const u of uj) { const a = await DB.getUjianAdmin(u.id); if (a && a.formUrl) { await applyToken(u, a, a.formUrl, false); if (!u.adaKeluar) { const d = { ...u, adaKeluar: true }; delete d.id; await DB.saveUjian(u.id, d); } n++; } } return n; }
 function startTokTick() { clearInterval(S.tkId); tokTick(); S.tkId = setInterval(tokTick, 1000); }
 function tokTick() {
   document.querySelectorAll('[data-tk]').forEach(el => {
@@ -1077,7 +1086,7 @@ function drawUjian(full) {
   const tipeSet = [...new Set([...Object.keys(TIPE), ...uj.map(u => u.tipe).filter(Boolean)])];
   const names = u => (S.jmap[u.id] || []).map(j => j.ruangNama).sort((x, y) => x.localeCompare(y, 'id', { numeric: true }));
   const card = u => { const st = UJB[ujStatus(u, now)], a = S.adm[u.id] || {}, arsip = u.selesai < now;
-    return `<div class="card uc"><div class="row" style="justify-content:space-between;align-items:flex-start"><h3>${esc(u.judul)}</h3>${badge(st[0], st[1])}</div><div class="meta">${subline(u)}<span>${fmtDT(u.mulai)} &rarr; ${fmtDT(u.selesai)}${u.jamKe ? ' &bull; Jam ke-' + u.jamKe : ''}</span>${ruangDD(names(u))}</div>${arsip ? '' : `<div class="tokrow"><span class="mu">Token</span><span class="tok" data-tk="${u.id}">${esc(a.token || '-')}</span><small class="cd mu" data-cd="${u.id}"></small><button class="ib" data-act="uCopy" data-id="${u.id}" title="Salin token">${ic('copy', 16)}</button><button class="ib" data-act="uTok" data-id="${u.id}" title="Buat token baru">${ic('refresh', 16)}</button></div>`}<div class="row end" style="margin-top:10px;flex-wrap:wrap">${arsip ? `<button class="btn sm" data-act="uNilai" data-id="${u.id}">${ic('award', 15)}Rekap nilai</button><button class="btn sm" data-act="goPantau" data-id="${u.id}">${ic('activity', 15)}Pantauan</button><button class="btn sm" data-act="uArsipkan" data-id="${u.id}">${ic('archive', 15)}Arsipkan</button>` : ''}<button class="btn sm" data-act="uEdit" data-id="${u.id}">${ic('edit', 15)}Ubah</button><button class="btn sm" data-act="uDel" data-id="${u.id}">${ic('trash', 15)}Hapus</button></div></div>`; };
+    return `<div class="card uc"><div class="row" style="justify-content:space-between;align-items:flex-start"><h3>${esc(u.judul)}</h3>${badge(st[0], st[1])}</div><div class="meta">${subline(u)}<span>${fmtDT(u.mulai)} &rarr; ${fmtDT(u.selesai)}${u.jamKe ? ' &bull; Jam ke-' + u.jamKe : ''}</span>${ruangDD(names(u))}</div>${arsip ? '' : `<div class="tokrow"><span class="mu">Token</span><span class="tok" data-tk="${u.id}">${esc(a.token || '-')}</span><small class="cd mu" data-cd="${u.id}"></small><button class="ib" data-act="uCopy" data-id="${u.id}" title="Salin token">${ic('copy', 16)}</button><button class="ib" data-act="uTok" data-id="${u.id}" title="Buat token baru">${ic('refresh', 16)}</button></div><div class="tokrow"><span class="mu">Token keluar</span><span class="tok out" id="to_${u.id}">${esc(a.keluar || '-')}</span><button class="ib" data-act="uCopyOut" data-id="${u.id}" title="Salin token keluar">${ic('copy', 16)}</button><button class="ib" data-act="uTokOut" data-id="${u.id}" title="Buat token keluar baru">${ic('refresh', 16)}</button></div>`}<div class="row end" style="margin-top:10px;flex-wrap:wrap">${arsip ? `<button class="btn sm" data-act="uNilai" data-id="${u.id}">${ic('award', 15)}Rekap nilai</button><button class="btn sm" data-act="goPantau" data-id="${u.id}">${ic('activity', 15)}Pantauan</button><button class="btn sm" data-act="uArsipkan" data-id="${u.id}">${ic('archive', 15)}Arsipkan</button>` : ''}<button class="btn sm" data-act="uEdit" data-id="${u.id}">${ic('edit', 15)}Ubah</button><button class="btn sm" data-act="uDel" data-id="${u.id}">${ic('trash', 15)}Hapus</button></div></div>`; };
   let body;
   if (!L.length) body = empty(S.uMode === 'selesai' ? 'Tidak ada ujian selesai yang belum diarsipkan.' : 'Tidak ada ujian pada filter ini.');
   else {
@@ -1140,7 +1149,7 @@ function ujianForm(u) {
   <div class="two"><label>Jam mulai<input class="inp" type="time" name="jm" required value="${jm}"></label><label>Jam selesai<input class="inp" type="time" name="js" required value="${js}"></label></div>
   <label>Durasi pengerjaan (menit)<input class="inp" type="number" name="d" min="1" max="600" required value="${u?.durasiMenit || 60}"></label>
   <div class="fldset"><b>Ruang ujian</b><small class="mu"> &mdash; menjadi jadwal pengawas dan BAP</small><label class="ck" style="margin:8px 0;font-weight:700"><input type="checkbox" id="rall" onchange="this.closest('.fldset').querySelectorAll('input[name=rg]').forEach(c=>c.checked=this.checked)"> Pilih semua ruang</label><div class="rchk">${(S.ruangFull || []).map(r => `<label class="ck"><input type="checkbox" name="rg" value="${esc(r.id)}" ${pilih.has(r.id) ? 'checked' : ''}> ${esc(r.nama)}</label>`).join('') || '<span class="mu">Belum ada ruang. Tambahkan di Data Master &rarr; Ruang.</span>'}</div></div>
-  <label>Link / kode embed Microsoft Forms<textarea class="inp" name="f" rows="3" required placeholder="Tempel kode embed (iframe) atau link dari Share &rarr; Embed di Microsoft Forms">${esc(a.formUrl || '')}</textarea></label><label class="ck"><input type="checkbox" name="a" ${(u ? u.aktif : true) ? 'checked' : ''}> Ujian aktif (dapat diakses sesuai jadwal)</label><div class="row end"><button type="button" class="btn ghost" data-close>Batal</button><button class="btn pri">Simpan</button></div></form>`, { wide: true });
+  <label>Link / kode embed Microsoft Forms<textarea class="inp" name="f" rows="3" required placeholder="Tempel kode embed (iframe) atau link dari Share &rarr; Embed di Microsoft Forms">${esc(a.formUrl || '')}</textarea></label>${tokMode() === 'manual' ? `<label>Token masuk (mode manual, 4-12 huruf/angka)<input class="inp" name="tm" maxlength="12" placeholder="Kosongkan untuk dibuat acak" value="${esc(a.seed ? '' : (a.token || ''))}" style="text-transform:uppercase"></label>` : ''}<label>Token keluar (dipakai peserta saat menekan Keluar / Selesai)<input class="inp" name="tk" maxlength="12" placeholder="Kosongkan untuk dibuat acak" value="${esc(a.keluar || '')}" style="text-transform:uppercase"></label><label class="ck"><input type="checkbox" name="a" ${(u ? u.aktif : true) ? 'checked' : ''}> Ujian aktif (dapat diakses sesuai jadwal)</label><div class="row end"><button type="button" class="btn ghost" data-close>Batal</button><button class="btn pri">Simpan</button></div></form>`, { wide: true });
   $('#uf', w).onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
     const tgl = f.get('tg'), mulaiT = new Date(tgl + 'T' + f.get('jm')).getTime(), selesaiT = new Date(tgl + 'T' + f.get('js')).getTime();
@@ -1152,8 +1161,8 @@ function ujianForm(u) {
         const ruangIds = f.getAll('rg'), rm = Object.fromEntries((S.ruangFull || []).map(r => [r.id, r])), mapelNama = f.get('m').trim(), judul = f.get('j').trim();
         for (const j of await BAP.db.list('jadwal', [['tanggal', '==', tgl]])) if (j.ujianId !== id && j.jamKe === jamKe && ruangIds.includes(j.ruangId)) throw new Error('Bentrok jadwal: ' + j.ruangNama + ' sudah dipakai ' + j.mapelNama + ' pada jam ke-' + jamKe + ' tanggal tersebut.');
         const mp = await ensureMapel(mapelNama);
-        await DB.saveUjian(id, { judul, mapel: mapelNama, mapelId: mp.id, tanggal: tgl, jamKe, jamMulai: f.get('jm'), jamSelesai: f.get('js'), ruangIds, ruangNama: ruangIds.map(r => (rm[r] || {}).nama || ''), mulai: mulaiT, selesai: selesaiT, durasiMenit: +f.get('d'), aktif, tingkat, tipe, lingkup: aktif ? tingkat : 'NONAKTIF' });
-        await applyToken({ id, judul, mulai: mulaiT, selesai: selesaiT }, u ? S.adm[id] : {}, url, false);
+        await DB.saveUjian(id, { judul, mapel: mapelNama, mapelId: mp.id, tanggal: tgl, jamKe, jamMulai: f.get('jm'), jamSelesai: f.get('js'), ruangIds, ruangNama: ruangIds.map(r => (rm[r] || {}).nama || ''), mulai: mulaiT, selesai: selesaiT, durasiMenit: +f.get('d'), aktif, tingkat, tipe, adaKeluar: true, lingkup: aktif ? tingkat : 'NONAKTIF' });
+        await applyToken({ id, judul, mulai: mulaiT, selesai: selesaiT }, u ? S.adm[id] : {}, url, false, { tokMasuk: f.get('tm'), tokKeluar: f.get('tk') });
         const blocked = await syncJadwal(id, { tanggal: tgl, jamKe, jamMulai: f.get('jm'), jamSelesai: f.get('js'), mapelId: mp.id, mapelNama, ujianId: id, ujianJudul: judul, jenisUjian: tipe ? tipeLbl(tipe) : '' }, ruangIds, rm);
         w.remove(); toast(blocked.length ? 'Ujian disimpan. Ruang ' + blocked.join(', ') + ' tidak dilepas karena sudah punya BAP.' : 'Ujian dan jadwal ruang disimpan.'); PAGES.ujian();
       } catch (x) { toast('Gagal menyimpan: ' + x.message, 'er'); }
@@ -1163,6 +1172,12 @@ function ujianForm(u) {
 ACT.uAdd = () => ujianForm(null);
 ACT.uEdit = b => ujianForm(C.ujian.find(x => x.id === b.dataset.id));
 ACT.uCopy = async b => { const e = document.querySelector('[data-tk="' + b.dataset.id + '"]'); const t = e ? e.textContent : S.adm[b.dataset.id]?.token; try { await navigator.clipboard.writeText(t); toast('Token disalin.'); } catch { toast('Token: ' + t); } };
+ACT.uCopyOut = async b => { const t = S.adm[b.dataset.id]?.keluar; if (!t) return; try { await navigator.clipboard.writeText(t); toast('Token keluar disalin.'); } catch { toast(t); } };
+ACT.uTokOut = async b => {
+  const id = b.dataset.id, a = S.adm[id], u = C.ujian.find(x => x.id === id); if (!a || !u) return;
+  if (!await confirmBox('Buat token keluar baru? Token keluar lama tidak berlaku lagi.', 'Buat token')) return;
+  try { S.adm[id] = await applyToken(u, a, a.formUrl, false, { tokKeluar: genToken() }); toast('Token keluar baru dibuat.'); PAGES.ujian(); } catch (x) { toast('Gagal: ' + x.message, 'er'); }
+};
 ACT.uTok = async b => {
   const id = b.dataset.id, a = S.adm[id], u = C.ujian.find(x => x.id === id); if (!await confirmBox('Buat token baru? Token lama tidak berlaku lagi untuk peserta yang belum memulai.', 'Buat token')) return;
   try { await applyToken(u, a, a.formUrl, true); toast('Token baru dibuat.'); PAGES.ujian(); } catch (x) { toast('Gagal: ' + x.message, 'er'); }
@@ -1191,7 +1206,7 @@ PAGES.pujian = async () => {
   const modes = [['today', 'Hari ini'], ['next', 'Mendatang'], ['all', 'Semua']];
   const kp = S.kp ? '' : `<div class="card" style="margin-bottom:14px"><h3>Kode Pengawas</h3><p class="mu">Masukkan Kode Pengawas dari admin untuk melihat token ujian. Kode disimpan di perangkat ini.</p><div class="row wrap gap"><input class="inp" id="kpin" placeholder="Kode Pengawas" autocomplete="off" style="max-width:240px"><button class="btn pri" data-act="kpSet">Simpan kode</button></div></div>`;
   const card = u => { const s = UJB[ujStatus(u, now)];
-    return `<div class="card uc"><div class="row" style="justify-content:space-between;align-items:flex-start"><h3>${esc(u.judul)}</h3>${badge(s[0], s[1])}</div><div class="meta">${subline(u)}<span>${fmtDT(u.mulai)} &rarr; ${fmtDT(u.selesai)}${u.jamKe ? ' &bull; Jam ke-' + u.jamKe : ''}</span>${ruangDD((u.ruangNama || []).slice().sort((x, y) => String(x).localeCompare(String(y), 'id', { numeric: true })))}</div><div class="tokrow"><span class="mu">Token</span><span class="tok" id="tk_${u.id}">&bull;&bull;&bull;&bull;&bull;&bull;</span><small class="cd mu" data-cd="${u.id}"></small><button class="btn sm" data-act="pTokShow" data-id="${u.id}">${ic('eye', 15)}Lihat token</button></div></div>`; };
+    return `<div class="card uc"><div class="row" style="justify-content:space-between;align-items:flex-start"><h3>${esc(u.judul)}</h3>${badge(s[0], s[1])}</div><div class="meta">${subline(u)}<span>${fmtDT(u.mulai)} &rarr; ${fmtDT(u.selesai)}${u.jamKe ? ' &bull; Jam ke-' + u.jamKe : ''}</span>${ruangDD((u.ruangNama || []).slice().sort((x, y) => String(x).localeCompare(String(y), 'id', { numeric: true })))}</div><div class="tokrow"><span class="mu">Token</span><span class="tok" id="tk_${u.id}">&bull;&bull;&bull;&bull;&bull;&bull;</span><small class="cd mu" data-cd="${u.id}"></small><button class="btn sm" data-act="pTokShow" data-id="${u.id}">${ic('eye', 15)}Lihat token</button></div><div class="tokrow"><span class="mu">Token keluar</span><span class="tok out" id="to_${u.id}">&bull;&bull;&bull;&bull;&bull;&bull;</span></div></div>`; };
   el.innerHTML = `<div class="ph"><h2>Data Ujian</h2></div>${kp}<div class="seg">${modes.map(([k, n]) => `<button class="${mode === k ? 'on' : ''}" data-act="pMode" data-m="${k}">${n}</button>`).join('')}</div>${L.length ? `<div class="grid g2">${L.map(card).join('')}</div>` : empty('Tidak ada ujian pada tampilan ini.')}`;
 };
 ACT.pMode = b => { S.pmode = b.dataset.m; PAGES.pujian(); };
@@ -1203,10 +1218,11 @@ ACT.pTokShow = async b => {
     if (!d) return toast('Token tidak ditemukan. Kode Pengawas salah, atau admin belum mengatur kode / menyimpan ulang ujian ini.', 'er');
     const el = $('#tk_' + id); b.textContent = 'Sembunyikan'; b.dataset.act = 'pTokHide';
     if (d.seed && d.rot) { const rot = d.rot * 60000; S.tk = S.tk || {}; S.tk[id] = { rot, mulai: d.mulai, selesai: d.selesai, tokens: await Promise.all(slotsOf({ mulai: d.mulai, selesai: d.selesai }, rot).map(sl => tokenAt(d.seed, sl.i))) }; el.dataset.tk = id; startTokTick(); } else el.textContent = d.token;
+    const eo = $('#to_' + id); if (eo) eo.textContent = d.keluar || '-';
     setTimeout(() => { const e2 = $('#tk_' + id); if (e2 && b.dataset.act === 'pTokHide') ACT.pTokHide(b); }, 90000);
   });
 };
-ACT.pTokHide = b => { const e = $('#tk_' + b.dataset.id); e.removeAttribute('data-tk'); e.innerHTML = '&bull;&bull;&bull;&bull;&bull;&bull;'; const c = document.querySelector('[data-cd="' + b.dataset.id + '"]'); if (c) c.textContent = ''; b.dataset.act = 'pTokShow'; b.textContent = 'Lihat token'; };
+ACT.pTokHide = b => { const e = $('#tk_' + b.dataset.id); e.removeAttribute('data-tk'); e.innerHTML = '&bull;&bull;&bull;&bull;&bull;&bull;'; const c = document.querySelector('[data-cd="' + b.dataset.id + '"]'); if (c) c.textContent = ''; const eo = $('#to_' + b.dataset.id); if (eo) eo.innerHTML = '&bull;&bull;&bull;&bull;&bull;&bull;'; b.dataset.act = 'pTokShow'; b.textContent = 'Lihat token'; };
 
 /* ===================== ADMIN: PANTAUAN ===================== */
 const pesertaFor = id => { const u = C.ujian.find(x => x.id === id); return !u || !u.tingkat || u.tingkat === 'SEMUA' ? C.peserta : C.peserta.filter(p => tingkatOf(p.kelas) === u.tingkat); };
@@ -1321,7 +1337,7 @@ PAGES.riwayat = async () => {
 /* ===================== PESERTA: TOKEN & MESIN UJIAN (ANTI CURANG) ===================== */
 ACT.exOpen = b => { const u = C.ujian.find(x => x.id === b.dataset.id); if (!u) return; tokenModal(u); };
 function tokenModal(u) {
-  const rot = +S.cfg.tokenRotasi || 0;
+  const rot = tokMode() === 'otomatis' ? (+S.cfg.tokenRotasi || 20) : 0;
   const w = openModal('Masukkan Token', `<p class="mu">Masukkan token ujian <b>${esc(u.judul)}</b> yang diberikan pengawas.${rot ? ` Token berganti otomatis setiap ${rot} menit, minta token terbaru bila ditolak.` : ''}</p><form id="tf" class="form"><input class="tok" name="t" maxlength="12" autocomplete="off" autocapitalize="characters" required placeholder="TOKEN"><div class="err" id="te"></div><div class="row end"><button type="button" class="btn ghost" data-close>Batal</button><button class="btn pri">Verifikasi</button></div></form>`);
   $('#tf', w).onsubmit = async e => {
     e.preventDefault(); const t = new FormData(e.target).get('t').trim().toUpperCase().replace(/\s/g, ''); const er = $('#te', w);
@@ -1401,10 +1417,30 @@ ACT.exStart = async b => {
     const pu = X.sesi.penaltiSampai || 0; if (pu > srv()) { X.penUntil = pu; showPenalty(X.sesi.pelanggaran || 1, 'Ujian dijeda karena penalti sebelumnya', pu); }
   });
 };
+
+// Token keluar: peserta harus memasukkan token dari pengawas sebelum menekan Keluar / Selesai.
+const needExitTok = u => S.cfg.tokenKeluar !== false && u && u.adaKeluar;
+function askExitToken(u, judul, info, btn) {
+  return new Promise(res => {
+    const w = openModal(judul, `<p class="mu">${info}</p><form id="xf" class="form"><input class="inp" name="xt" placeholder="TOKEN KELUAR" autocomplete="off" autocapitalize="characters" maxlength="12" required style="text-align:center;letter-spacing:4px;font-weight:800;text-transform:uppercase"><div class="row end"><button type="button" class="btn" data-close>Batal</button><button class="btn pri">${esc(btn)}</button></div></form>`);
+    let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+    new MutationObserver(() => { if (!document.body.contains(w)) fin(false); }).observe($('#layer'), { childList: true });
+    $('#xf', w).onsubmit = async e => {
+      e.preventDefault(); const t = normTok(new FormData(e.target).get('xt')); if (!t) return;
+      await busy(e.target.querySelector('.pri'), async () => {
+        let ok = false; try { ok = !!(await DB.getAkses(await sha256(u.id + ':OUT:' + t))); } catch { }
+        if (!ok) { toast('Token keluar salah. Minta token yang benar kepada pengawas.', 'er'); e.target.reset(); return; }
+        fin(true); w.remove();
+      });
+    };
+    setTimeout(() => { const i = $('#xf input', w); if (i) i.focus(); }, 80);
+  });
+}
 ACT.exQuit = async () => {
   if (!X || !X.started || X.ended || X.locked) return;
-  if (!await confirmBox('Jika Anda keluar, ujian akan DIKUNCI dan Anda tidak dapat melanjutkan sampai admin mereset. Yakin ingin keluar?', 'Ya, keluar')) return;
   const u = X.u;
+  if (needExitTok(u)) { if (!await askExitToken(u, 'Token Keluar', 'Untuk keluar, masukkan <b>Token Keluar</b> dari pengawas. Setelah keluar, ujian DIKUNCI dan Anda tidak dapat melanjutkan sampai admin mereset.', 'Keluar')) return; }
+  else if (!await confirmBox('Jika Anda keluar, ujian akan DIKUNCI dan Anda tidak dapat melanjutkan sampai admin mereset. Yakin ingin keluar?', 'Ya, keluar')) return;
   try {
     await DB.saveSesi(u.id, S.user.id, { status: 'terkunci', keluar: true });
     await DB.addPelanggaran({ ujianId: u.id, pesertaId: S.user.id, nama: S.user.nama, kelas: S.user.kelas || '', jenis: 'Keluar dari ujian (tombol Keluar)', ke: (X.sesi && X.sesi.pelanggaran) || 0, waktu: SERVER });
@@ -1467,7 +1503,7 @@ async function violation(jenis) {
     await DB.addPelanggaran({ ujianId: X.u.id, pesertaId: S.user.id, nama: S.user.nama, kelas: S.user.kelas || '', jenis, ke: n, waktu: SERVER });
   } catch (e) { console.error(e); }
 }
-ACT.exFinish = async () => { if (!X || X.locked || X.ended) return; if (!X.started) return; if (await confirmBox('Pastikan Anda sudah menekan tombol Kirim di formulir. Akhiri ujian sekarang?', 'Akhiri ujian')) finishExam('Terima kasih, ujian Anda telah dicatat selesai.'); };
+ACT.exFinish = async () => { if (!X || X.locked || X.ended) return; if (!X.started) return; const u = X.u; const ok = needExitTok(u) ? await askExitToken(u, 'Token Keluar', 'Pastikan Anda sudah menekan tombol Kirim di formulir. Masukkan <b>Token Keluar</b> dari pengawas untuk mengakhiri ujian.', 'Selesai') : await confirmBox('Pastikan Anda sudah menekan tombol Kirim di formulir. Akhiri ujian sekarang?', 'Akhiri ujian'); if (ok) finishExam('Terima kasih, ujian Anda telah dicatat selesai.'); };
 async function finishExam(msg, remote) {
   if (!X || X.ended) return; X.ended = true; stopMonitor();
   if (!remote) { try { await DB.saveSesi(X.u.id, S.user.id, { status: 'selesai', waktuSelesai: SERVER }); } catch (e) { console.error(e); } }
@@ -1778,15 +1814,15 @@ PAGES.setting = async () => {
   <div class="card" style="max-width:780px"><h3 class="sec2">Kode Pengawas</h3><p class="mu" style="margin:0 0 10px">Kode rahasia yang dibagikan ke pengawas agar mereka dapat melihat token ujian di menu Data Ujian. Minimal 6 karakter. Mengganti kode akan menerapkan ulang akses token ke semua ujian.</p><div class="row wrap gap"><input class="inp" id="kpa" style="max-width:260px" value="${esc(S.kp || '')}" placeholder="mis. PENGAWAS2026" autocomplete="off"><button class="btn pri" data-act="kpApply">Simpan &amp; terapkan</button></div></div>
   <div class="card" style="max-width:780px"><h3 class="sec2">Pengaturan ujian</h3><form id="sf" class="form"><label>Batas pelanggaran sebelum ujian terkunci<input class="inp" type="number" name="m" min="1" max="10" required value="${c.maxPelanggaran}"></label>
   <div class="two"><label>Penalti pelanggaran ke-1 (menit jeda)<input class="inp" type="number" name="p1" min="0" max="60" required value="${c.penalti1}"></label><label>Penalti pelanggaran ke-2 (menit jeda)<input class="inp" type="number" name="p2" min="0" max="60" required value="${c.penalti2}"></label></div><p class="mu" style="margin:-4px 0 0;font-size:12.5px">Selama jeda, layar ujian tertutup dan peserta melihat hitung mundur (waktu ujian tetap berjalan). Pelanggaran ke-batas di atas langsung mengunci ujian.</p>
-  <label>Token otomatis berganti setiap (menit). Isi 0 untuk token tetap<input class="inp" type="number" name="tr" min="0" max="240" required value="${c.tokenRotasi}"></label>
+  <div class="two"><label>Mode token masuk<select class="inp" name="tmode"><option value="otomatis" ${tokMode() === 'otomatis' ? 'selected' : ''}>Otomatis (berganti berkala)</option><option value="manual" ${tokMode() === 'manual' ? 'selected' : ''}>Manual (token tetap, diatur admin)</option></select></label><label>Otomatis: berganti setiap (menit)<input class="inp" type="number" name="tr" min="1" max="240" required value="${c.tokenRotasi || 20}"></label></div><p class="mu" style="margin:-4px 0 4px;font-size:12.5px">Mode manual: token masuk tidak berganti, admin dapat mengetik token sendiri di form ujian (atau dibuat acak).</p><label class="ck"><input type="checkbox" name="tko" ${c.tokenKeluar !== false ? 'checked' : ''}> Wajib Token Keluar saat peserta menekan tombol Keluar / Selesai (token dibagikan pengawas)</label>
   <label class="ck"><input type="checkbox" name="ad" ${c.antiDual !== false ? 'checked' : ''}> Deteksi layar ganda (Chrome / Edge di komputer)</label><label class="ck"><input type="checkbox" name="ab" ${c.antiDebug !== false ? 'checked' : ''}> Deteksi alat pengembang (DevTools) dan emulator / mesin virtual</label><label class="ck"><input type="checkbox" name="wm" ${c.watermark !== false ? 'checked' : ''}> Watermark nama dan NIS peserta di atas layar ujian</label><label class="ck"><input type="checkbox" name="f" ${c.wajibFullscreen ? 'checked' : ''}> Paksa layar penuh sepanjang sesi peserta, sejak login (jika didukung perangkat)</label><label class="ck"><input type="checkbox" name="t" ${c.tampilNilai ? 'checked' : ''}> Tampilkan nilai kepada peserta</label><label>Tata tertib ujian (satu poin per baris)<textarea class="inp" name="r" rows="5">${esc(c.tataTertib)}</textarea></label><div class="row"><button class="btn pri">Simpan pengaturan ujian</button></div></form></div>`;
   S.logoTmp2 = null; $('#lgf2').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { S.logoTmp2 = await resizeLogo(f); $('#lgp2').innerHTML = lgoHtml(S.logoTmp2); } catch (x) { toast(x.message, 'er'); } };
   $('#lgf').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { S.logoTmp = await resizeLogo(f); $('#lgp').innerHTML = lgoHtml(S.logoTmp); } catch (x) { toast(x.message, 'er'); } };
   $('#kf').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target), g = n => String(f.get(n) || '').trim();
     const d = { ...k, nama: g('nama'), kop1: g('kop1'), kop2: g('kop2'), kop3: g('kop3'), alamat: g('alamat'), kontak: g('kontak'), kota: g('kota'), tahunAjaran: g('tahunAjaran'), kepsek: g('kepsek'), nipKepsek: g('nipKepsek'), jenisUjian: g('jenisUjian'), kertas: f.get('kertas') === 'F4' ? 'F4' : 'A4', logo: S.logoTmp !== null ? S.logoTmp : (k.logo || ''), logo2: S.logoTmp2 !== null && S.logoTmp2 !== undefined ? S.logoTmp2 : (k.logo2 || '') }; delete d.id;
     await busy(e.target.querySelector('.pri'), async () => { try { await DB.saveSekolah(d); S.sek = d; S.cfg.namaSekolah = d.nama; toast('Identitas disimpan.'); BAP.invalidate(); renderShell(); PAGES.setting(); } catch (x) { toast('Gagal: ' + x.message, 'er'); } }); };
-  $('#sf').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); const d = { maxPelanggaran: Math.max(1, Math.min(10, +f.get('m') || 3)), penalti1: Math.max(0, Math.min(60, +f.get('p1') || 0)), penalti2: Math.max(0, Math.min(60, +f.get('p2') || 0)), tokenRotasi: Math.max(0, Math.min(240, +f.get('tr') || 0)), antiDual: !!f.get('ad'), antiDebug: !!f.get('ab'), watermark: !!f.get('wm'), wajibFullscreen: !!f.get('f'), tampilNilai: !!f.get('t'), tataTertib: f.get('r').trim() };
-    await busy(e.target.querySelector('.pri'), async () => { try { const rb = +S.cfg.tokenRotasi || 0; await DB.savePengaturan(d); S.cfg = { ...CFG0, ...d, namaSekolah: S.sek.nama || '' }; toast('Pengaturan ujian disimpan.'); if (rb !== d.tokenRotasi) { toast('Menerapkan pengaturan token ke semua ujian...'); const n = await resyncAllTokens(); toast('Token diterapkan ke ' + n + ' ujian.'); } } catch (x) { toast('Gagal: ' + x.message, 'er'); } }); };
+  $('#sf').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); const d = { maxPelanggaran: Math.max(1, Math.min(10, +f.get('m') || 3)), penalti1: Math.max(0, Math.min(60, +f.get('p1') || 0)), penalti2: Math.max(0, Math.min(60, +f.get('p2') || 0)), tokenMode: f.get('tmode') === 'manual' ? 'manual' : 'otomatis', tokenRotasi: Math.max(1, Math.min(240, +f.get('tr') || 20)), tokenKeluar: !!f.get('tko'), antiDual: !!f.get('ad'), antiDebug: !!f.get('ab'), watermark: !!f.get('wm'), wajibFullscreen: !!f.get('f'), tampilNilai: !!f.get('t'), tataTertib: f.get('r').trim() };
+    await busy(e.target.querySelector('.pri'), async () => { try { const rb = rotMs(); await DB.savePengaturan(d); S.cfg = { ...CFG0, ...d, namaSekolah: S.sek.nama || '' }; toast('Pengaturan ujian disimpan.'); if (rb !== rotMs()) { toast('Menerapkan pengaturan token ke semua ujian...'); const n = await resyncAllTokens(); toast('Token diterapkan ke ' + n + ' ujian.'); } } catch (x) { toast('Gagal: ' + x.message, 'er'); } }); };
 };
 ACT.kpApply = b => busy(b, async () => {
   const v = ($('#kpa').value || '').trim(); if (v.length < 6) return toast('Kode Pengawas minimal 6 karakter.', 'er');

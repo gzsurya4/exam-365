@@ -2996,6 +2996,7 @@ async function applyHadir(F, rows) {
   }));
 }
 function modeBar() {
+  return '';
   const F = S.form; if (!F || !F.ujianId || !BR) return '';
   const ro = F.status === 'final', m = F.modeHadir || 'manual';
   return `<div class="card"><b>Sumber daftar hadir</b><div class="seg" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm ${m === 'auto' ? 'pri' : ''}" data-act="hmode" data-v="auto" ${ro ? 'disabled' : ''}>Otomatis dari aplikasi</button><button type="button" class="btn sm ${m === 'manual' ? 'pri' : ''}" data-act="hmode" data-v="manual" ${ro ? 'disabled' : ''}>Manual oleh pengawas</button></div><small class="mu">${m === 'auto' ? 'Siswa yang mengerjakan ujian lewat aplikasi ditandai Hadir; yang belum/tidak mengerjakan ditandai Alpa. Pengawas tetap bisa mengubah (mis. Sakit/Izin).' : 'Semua siswa ditandai Hadir; pengawas hanya menandai yang tidak hadir.'}</small></div>`;
@@ -3007,8 +3008,6 @@ async function setKelas(names) {
       const rows = await DB.list('siswa', [['kelas', '==', k]]);
       F.siswaKelas[k] = rows.map(r => ({ siswaId: r.id, nis: r.nis, nama: r.nama, kelas: k })).sort((a, b) => byName(a.nama, b.nama));
       rows.forEach(r => { if (!F.kehadiranMap[r.id]) F.kehadiranMap[r.id] = { status: 'H', ket: '' }; });
-      if (F.ujianId && BR) await applyUjian(F, F.siswaKelas[k]);
-      if (F.modeHadir === 'auto') await applyHadir(F, F.siswaKelas[k]);
     }
   }
   F.kelas = [...names];
@@ -3042,13 +3041,19 @@ function pengOpts(selId, selNama, exclude) {
   if (selId && selId !== exclude && !list.some(o => o[0] === selId) && selNama) list.push([selId, selNama]);
   return list;
 }
+function mapelBox() {
+  const F = S.form, ro = F.status === 'final';
+  return `<div>${F.mapelList.map((m, i) => `<span style="display:inline-flex;gap:6px;align-items:center;background:#E3F0FF;color:#0D47A1;border-radius:99px;padding:4px 10px;font-size:13px;margin:0 6px 6px 0">${esc(m)}${ro ? '' : `<button type="button" data-act="mpdel" data-i="${i}" aria-label="Hapus mapel" style="border:0;background:none;color:inherit;font-size:16px;line-height:1;cursor:pointer">&times;</button>`}</span>`).join('') || '<small>Belum ada mapel. Tambahkan di bawah.</small>'}</div>${ro ? '' : `<div style="display:flex;gap:8px;margin-top:6px"><input id="mpIn" list="mpdl" placeholder="Ketik atau pilih mapel, lalu Tambah" style="flex:1"><datalist id="mpdl">${S.data.mapel.map(x => `<option value="${esc(x.nama)}">`).join('')}</datalist><button type="button" class="btn" data-act="mpadd">Tambah</button></div>`}`;
+}
 function viewBapForm() {
+  if (!S.form.mapelList) S.form.mapelList = String(S.form.mapelNama || '').split(' / ').map(x => x.trim()).filter(Boolean);
   const F = S.form, ro = F.status === 'final', dis = ro ? 'disabled' : '';
   return head('Isi BAP', `${F.mapelNama} · ${fmtTgl(F.tanggal)}`, `<button class="btn" data-act="bback">${ic('back', 18)}Kembali</button>`) +
-    (ro ? '<div class="note ok">BAP ini sudah final dan terkunci. Hubungi admin jika perlu diubah.</div>' : '<div class="note info">' + (F.ujianId ? 'Kehadiran diisi otomatis dari ujian online: siswa yang belum memulai ujian ditandai Alpa. Periksa dan ubah bila perlu. ' : 'Semua siswa otomatis berstatus Hadir. ') + 'Status: S = Sakit, I = Izin, A = Alpa.</div>') +
+    (ro ? '<div class="note ok">BAP ini sudah final dan terkunci. Hubungi admin jika perlu diubah.</div>' : '<div class="note info">Semua isian BAP diisi manual oleh pengawas. Semua siswa awalnya berstatus Hadir; tandai yang tidak hadir. Status: S = Sakit, I = Izin, A = Alpa.</div>') +
     (!S.data.pengawas.length && !ro ? '<div class="err">Daftar pengawas masih kosong. Hubungi admin untuk menambahkannya.</div>' : '') +
     `<div class="card"><div class="g2">
     ${fld('Ruang ujian', 'ruangNama', F.ruangNama, { attr: 'disabled' })}
+    <div class="fld full"><span>Mata pelajaran (boleh lebih dari satu)</span><div id="mapelBox">${mapelBox()}</div></div>
     ${sel('Jam ke-', 'jamKe', JAM_OPTS, String(F.jamKe || ''), { blank: '— Pilih jam ke- —', attr: `data-ch="fjam" ${dis}` })}
     ${sel('Nama pengawas', 'pengawasId', pengOpts(F.pengawasId, F.pengawasNama), F.pengawasId, { blank: '— Pilih pengawas —', attr: `data-ch="fpeng" ${S.user.role === 'pengawas' ? 'disabled' : dis}` })}
     ${sel('Pengawas kedua (opsional)', 'pengawas2Id', pengOpts(F.pengawas2Id, F.pengawas2, F.pengawasId), F.pengawas2Id, { id: 'selP2', blank: '— Tidak ada —', attr: `data-ch="fpeng2" ${dis}` })}
@@ -3099,11 +3104,11 @@ function collectBap() {
   }
   const rg = S.data.ruang.find(r => r.id === F.ruangId), p1 = pgOf(F.pengawasId, F.pengawasNama, F.pengawasNip), p2 = pgOf(F.pengawas2Id, F.pengawas2, F.pengawas2Nip);
   return {
-    jadwalId: F.jadwalId, tanggal: F.tanggal, mapelNama: F.mapelNama, jenisUjian: F.jenisUjian || '', ruangId: F.ruangId, ruangNama: rg ? rg.nama : (F.ruangNama || ''),
+    jadwalId: F.jadwalId, tanggal: F.tanggal, mapelNama: (F.mapelList && F.mapelList.length ? F.mapelList.join(' / ') : F.mapelNama), mapelList: F.mapelList || [], jenisUjian: F.jenisUjian || '', ruangId: F.ruangId, ruangNama: rg ? rg.nama : (F.ruangNama || ''),
     jamKe: numOrNull(F.jamKe), kelas: [...F.kelas], rekapKelas: rekap, jumlahSeharusnya: tot, hadir: hd, tidakHadir: tot - hd, kehadiran,
     mulai: F.mulai, selesai: F.selesai, ttd: F.ttd || '', ttd2: F.pengawas2Id ? F.ttd2 || '' : '',
     catatan: (F.catatan || '').trim(), pengawasId: F.pengawasId || '', pengawasNama: p1.nama, pengawasNip: p1.nip,
-    pengawas2Id: F.pengawas2Id || '', pengawas2: p2.nama, pengawas2Nip: p2.nip, status: F.status, ujianId: F.ujianId || '', ujianIds: F.ujianIds || [], modeHadir: F.modeHadir || 'manual'
+    pengawas2Id: F.pengawas2Id || '', pengawas2: p2.nama, pengawas2Nip: p2.nip, status: F.status, ujianId: F.ujianId || '', ujianIds: F.ujianIds || [], modeHadir: 'manual'
   };
 }
 function validateBap(fin) {
@@ -3316,6 +3321,8 @@ const ACT = {
   dpdf: () => pdfRun(() => makeAbsenPdf(S.ui.dday, absenRows(S.ui.dday))),
   hpdf: t => { const d = t.dataset.v, rows = hRows().filter(b => b.tanggal === d); return pdfRun(() => makeHarianPdf(d, rows, 'Pengawas: ' + S.user.nama)); },
   logodel: () => { S.ui.logoTmp = ''; const el = $('#logoPrev'); if (el) el.textContent = 'Belum ada'; },
+  mpadd: () => { const F = S.form, el = $('#mpIn'); if (!F || F.status === 'final' || !el) return; const v = el.value.trim(); if (!v) return; if (!(F.mapelList || []).some(x => x.toLowerCase() === v.toLowerCase())) { (F.mapelList = F.mapelList || []).push(v); F.mapelNama = F.mapelList.join(' / '); F.dirty = true; } const bx = $('#mapelBox'); if (bx) bx.innerHTML = mapelBox(); const n = $('#mpIn'); if (n) n.focus(); },
+  mpdel: t => { const F = S.form; if (!F || F.status === 'final') return; F.mapelList.splice(+t.dataset.i, 1); F.mapelNama = F.mapelList.join(' / '); F.dirty = true; const bx = $('#mapelBox'); if (bx) bx.innerHTML = mapelBox(); },
   bopen: t => openBapForm(t.dataset.id),
   bback: () => guard(() => { S.form = null; render(); }),
   hmode: t => { const F = S.form; if (!F || F.status === 'final' || F.modeHadir === t.dataset.v) return; F.modeHadir = t.dataset.v; F.dirty = true; withLoad(async () => { await applyHadir(F, F.kelas.flatMap(k => F.siswaKelas[k] || [])); refreshSiswa(); }); },

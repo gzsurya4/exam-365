@@ -903,7 +903,7 @@ const MENU_ADMIN = [
   { h: 'Administrasi Ujian' },
   { k: 'adm_absen', t: 'Absen Ruang', s: 'Absen', i: 'users', mob: 1 }, { k: 'adm_kartu', t: 'Kartu Ujian', s: 'Kartu', i: 'file', mob: 1 },
   { h: 'Berita Acara Pelaksanaan' },
-  { k: 'bdash', t: 'Dashboard BAP', s: 'BAP', i: 'clipboard', mob: 1 }, { k: 'brekap', t: 'Rekap BAP', s: 'Rekap', i: 'file', mob: 1 },
+  { k: 'bdash', t: 'Dashboard BAP', s: 'BAP', i: 'clipboard', mob: 1 }, { k: 'brekap', t: 'Rekap BAP', s: 'Rekap', i: 'file', mob: 1 }, { k: 'bhadir', t: 'Laporan Daftar Hadir', s: 'Hadir', i: 'users' },
   { h: 'Sistem' },
   { k: 'setting', t: 'Pengaturan', s: 'Atur', i: 'sliders', mob: 1 }
 ];
@@ -1446,7 +1446,7 @@ function drawNilai() {
   $('#nsum').innerHTML = [[v.length + '/' + pesertaFor(S.nu).length, 'Nilai terisi'], [v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : '-', 'Rata-rata'], [v.length ? Math.max(...v) : '-', 'Tertinggi'], [v.length ? Math.min(...v) : '-', 'Terendah']].map(x => `<div class="card stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
   const L = pesertaFor(S.nu).filter(p => (!S.fk || p.kelas === S.fk) && (!q || p.id.includes(q) || (p.nama || '').toLowerCase().includes(q)));
   const s = paginate(L);
-  $('#tb').innerHTML = s.length ? s.map((p, i) => { const n = S.nm[p.id]; return `<tr>${nTd(i)}<td>${esc(p.id)}</td><td>${esc(p.nama)}</td><td>${esc(p.kelas)}</td><td><b>${n ? esc(n.skor) : '-'}</b></td><td>${n ? esc(n.sumber || '') : ''}</td><td style="text-align:right;white-space:nowrap"><button class="ib" data-act="nEdit" data-p="${esc(p.id)}" title="Ubah nilai">${ic('edit', 17)}</button>${n ? `<button class="ib" data-act="nDel" data-p="${esc(p.id)}" title="Hapus nilai">${ic('trash', 17)}</button>` : ''}</td></tr>`; }).join('') : `<tr><td colspan="6">${empty('Tidak ada data.')}</td></tr>`;
+  $('#tb').innerHTML = s.length ? s.map((p, i) => { const n = S.nm[p.id]; return `<tr>${nTd(i)}<td>${esc(p.id)}</td><td>${esc(p.nama)}</td><td>${esc(p.kelas)}</td><td><b>${n && n.skor !== undefined && n.skor !== '' ? esc(n.skor) : '-'}</b></td><td>${n ? esc(n.sumber || (n.hadirForms ? 'forms' : '')) : ''}</td><td style="text-align:right;white-space:nowrap"><button class="ib" data-act="nEdit" data-p="${esc(p.id)}" title="Ubah nilai">${ic('edit', 17)}</button>${n ? `<button class="ib" data-act="nDel" data-p="${esc(p.id)}" title="Hapus nilai">${ic('trash', 17)}</button>` : ''}</td></tr>`; }).join('') : `<tr><td colspan="6">${empty('Tidak ada data.')}</td></tr>`;
 }
 ACT.nEdit = b => {
   const p = C.peserta.find(x => x.id === b.dataset.p), n = S.nm[p.id];
@@ -1479,6 +1479,73 @@ ACT.nImp = () => {
     };
     ['cn', 'cs', 'cm'].forEach(i => $('#' + i, w).onchange = calc); calc();
     $('#cgo', w).onclick = async ev => { await busy(ev.target, async () => { try { await DB.saveNilaiMany(ready); w.remove(); toast(ready.length + ' nilai diimpor.'); loadNilai(); } catch (x) { toast('Gagal impor: ' + x.message, 'er'); } }); };
+  };
+};
+
+
+/* ===================== ADMIN: LAPORAN DAFTAR HADIR (impor Microsoft Forms) ===================== */
+function parseFormsTime(v) {
+  if (v === '' || v == null) return 0;
+  if (typeof v === 'number') { if (v < 20000) return 0; const d = new Date(Math.round((v - 25569) * 864e5)); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()).getTime(); }
+  const t = String(v).trim(); let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (m) return new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)).getTime();
+  m = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/i);
+  if (m) { let a = +m[1], b = +m[2], y = +m[3], h = +m[4]; if (y < 100) y += 2000; if (m[7]) { h = h % 12 + (/pm/i.test(m[7]) ? 12 : 0); } const dm = a > 12 ? [a, b] : [b, a]; return new Date(y, dm[1] - 1, dm[0], h, +m[5], +(m[6] || 0)).getTime(); }
+  const d = Date.parse(t); return isNaN(d) ? 0 : d;
+}
+const fmtJam = ms => ms ? new Date(ms).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '-';
+const durMenit = n => n && n.mulaiForms && n.selesaiForms && n.selesaiForms >= n.mulaiForms ? Math.max(1, Math.round((n.selesaiForms - n.mulaiForms) / 60000)) : null;
+PAGES.bhadir = async () => {
+  const el = $('#page'); el.innerHTML = loading(); await Promise.all([loadPeserta(), loadUjian()]);
+  if (!C.ujian.length) { el.innerHTML = `<div class="ph"><h2>Laporan Daftar Hadir</h2></div>${empty('Belum ada ujian.')}`; return; }
+  if (!S.hu || !C.ujian.some(u => u.id === S.hu)) S.hu = C.ujian[0].id;
+  const kelas = [...new Set(C.peserta.map(p => p.kelas).filter(Boolean))].sort();
+  el.innerHTML = `<div class="ph"><h2>Laporan Daftar Hadir</h2><div class="row wrap">${ujSelect(S.hu, 'pickHadir')}<button class="btn pri" data-act="hImp">${ic('upload', 16)}Impor dari Forms</button><button class="btn" data-act="hExp">${ic('download', 16)}CSV</button><button class="btn pri" data-act="hPdf">${ic('download', 16)}PDF</button></div></div>
+  <p class="mu" style="margin:-6px 0 14px">Daftar hadir diambil dari file hasil ekspor Microsoft Forms (Open in Excel). Peserta yang ada di file dianggap hadir, lengkap dengan waktu mulai dan waktu selesai mengerjakan.</p>
+  <div id="hsum" class="grid g4" style="margin-bottom:14px"></div>
+  <div class="card"><div class="row wrap gap"><div class="sr">${ic('search', 16)}<input class="inp" placeholder="Cari NIS atau nama" data-inp="q"></div><select class="inp" data-inp="fk"><option value="">Semua kelas</option>${kelas.map(k => `<option>${esc(k)}</option>`).join('')}</select><select class="inp" data-inp="fst"><option value="">Semua status</option><option value="H">Hadir</option><option value="T">Tidak hadir</option></select></div><div class="tw"><table class="tbl"><thead><tr><th class="no">No</th><th>NIS</th><th>Nama</th><th>Kelas</th><th>Ruang</th><th>Status</th><th>Waktu mulai</th><th>Waktu selesai</th><th>Durasi</th></tr></thead><tbody id="tb"></tbody></table></div><div id="pgn" class="pgn"></div></div>`;
+  S.q = ''; S.fk = ''; S.fst = ''; S.draw = drawHadir; await loadHadir();
+};
+ACT.pickHadir = t => { S.hu = t.value; S.pg = 1; loadHadir(); };
+async function loadHadir() { try { const L = await DB.listNilai(S.hu); S.hm = {}; L.forEach(n => { if (n.hadirForms) S.hm[n.pesertaId] = n; }); S.nm = {}; L.forEach(n => S.nm[n.pesertaId] = n); drawHadir(); } catch (x) { toast('Gagal memuat: ' + x.message, 'er'); } }
+const hadirRows = () => pesertaFor(S.hu).slice().sort((a, b) => String(a.kelas).localeCompare(String(b.kelas), 'id', { numeric: true }) || String(a.nama).localeCompare(String(b.nama)));
+function drawHadir() {
+  const q = (S.q || '').toLowerCase(), all = hadirRows(), h = all.filter(p => S.hm[p.id]).length;
+  $('#hsum').innerHTML = [[all.length, 'Peserta'], [h, 'Hadir'], [all.length - h, 'Tidak hadir'], [(() => { const d = all.map(p => durMenit(S.hm[p.id])).filter(Boolean); return d.length ? Math.round(d.reduce((a, b) => a + b, 0) / d.length) + ' mnt' : '-'; })(), 'Rata-rata durasi']].map(x => `<div class="card stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+  const L = all.filter(p => (!S.fk || p.kelas === S.fk) && (!S.fst || (S.fst === 'H') === !!S.hm[p.id]) && (!q || p.id.includes(q) || (p.nama || '').toLowerCase().includes(q)));
+  const s = paginate(L);
+  $('#tb').innerHTML = s.length ? s.map((p, i) => { const n = S.hm[p.id], d = durMenit(n); return `<tr>${nTd(i)}<td>${esc(p.id)}</td><td>${esc(p.nama)}</td><td>${esc(p.kelas)}</td><td>${esc(p.ruang || '-')}</td><td>${n ? badge('Hadir', 'green') : badge('Tidak hadir', 'red')}</td><td>${n ? fmtJam(n.mulaiForms) : '-'}</td><td>${n ? fmtJam(n.selesaiForms) : '-'}</td><td>${d ? d + ' mnt' : '-'}</td></tr>`; }).join('') : `<tr><td colspan="9">${empty('Tidak ada data yang cocok.')}</td></tr>`;
+}
+ACT.hExp = () => { const u = C.ujian.find(x => x.id === S.hu); download(`daftar-hadir-${idFrom(u?.judul || 'ujian')}.csv`, csvLine(['no', 'nis', 'nama', 'kelas', 'ruang', 'status', 'waktu mulai', 'waktu selesai', 'durasi (menit)']) + '\n' + hadirRows().map((p, i) => { const n = S.hm[p.id]; return csvLine([i + 1, p.id, p.nama, p.kelas, p.ruang || '', n ? 'Hadir' : 'Tidak hadir', n ? fmtDT(n.mulaiForms) : '', n ? fmtDT(n.selesaiForms) : '', durMenit(n) || '']); }).join('\n')); };
+ACT.hPdf = async b => { await busy(b, async () => { try {
+  const u = C.ujian.find(x => x.id === S.hu), L = hadirRows(), doc = await newPdf('landscape'); let y = pdfKop(doc);
+  y = pdfTitle(doc, y, 'LAPORAN DAFTAR HADIR UJIAN', [['Ujian', u.judul], ['Mata pelajaran', u.mapel || '-'], ['Tingkat', tkOf(u)], ['Pelaksanaan', `${fmtDT(u.mulai)} s.d. ${fmtDT(u.selesai)}`], ['Kehadiran', `${L.filter(p => S.hm[p.id]).length} hadir dari ${L.length} peserta`]]);
+  y = pdfTable(doc, { startY: y, head: [['No', 'NIS', 'Nama', 'Kelas', 'Ruang', 'Status', 'Waktu mulai', 'Waktu selesai', 'Durasi']], body: L.map((p, i) => { const n = S.hm[p.id], d = durMenit(n); return [i + 1, p.id, p.nama, p.kelas || '', p.ruang || '-', n ? 'Hadir' : 'Tidak hadir', n ? fmtJam(n.mulaiForms) : '-', n ? fmtJam(n.selesaiForms) : '-', d ? d + ' mnt' : '-']; }), columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 1: { cellWidth: 24 }, 3: { cellWidth: 20 }, 4: { cellWidth: 22 }, 5: { cellWidth: 24 } }, headStyles: { fillColor: [225, 228, 235], textColor: 0, halign: 'center', fontStyle: 'bold' } });
+  pdfTtd(doc, y + 4); pdfSave(doc, `laporan-hadir-${slug(u.judul)}.pdf`); toast('PDF dibuat.');
+} catch (x) { toast('Gagal membuat PDF: ' + x.message, 'er'); } }); };
+ACT.hImp = () => {
+  const w = openModal('Impor Daftar Hadir dari Microsoft Forms', `<p class="mu">Unggah hasil ekspor Microsoft Forms (<b>Open in Excel</b> &rarr; .xlsx) atau CSV. Kolom waktu mulai (<i>Start time</i>) dan waktu selesai (<i>Completion time</i>) dibaca otomatis.</p><input type="file" id="hff" accept=".xlsx,.xls,.csv,.txt"><div id="hio" style="margin-top:12px"></div>`, { wide: true });
+  $('#hff', w).onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; const out = $('#hio', w); out.innerHTML = loading();
+    let rows; try { rows = await fileRows(f); if (rows.length < 2) throw new Error('File tidak berisi data.'); } catch (x) { out.innerHTML = `<span style="color:var(--er)">${esc(x.message)}</span>`; return; }
+    const head = rows[0].map(x => String(x).trim()), data = rows.slice(1), det = re => head.findIndex(h => re.test(h));
+    const iN = det(/nis|induk|username|npm|nomor peserta|no\.? ?peserta/i), iNm = det(/^(name|nama)\b|nama lengkap|^name$/i), iM = det(/start time|waktu mulai|mulai/i), iS = det(/completion time|waktu selesai|selesai|finish|end time/i);
+    const opts = sel => `<option value="-1">-- pilih kolom --</option>` + head.map((h, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${esc(h || 'Kolom ' + (i + 1))}</option>`).join('');
+    out.innerHTML = `<div class="two"><label class="form"><span style="font-weight:600;font-size:13px">Cocokkan peserta berdasarkan</span><select class="inp" id="hmode" style="width:100%"><option value="nis" ${iN >= 0 ? 'selected' : ''}>NIS / Username</option><option value="nama" ${iN < 0 ? 'selected' : ''}>Nama</option></select></label><label class="form"><span style="font-weight:600;font-size:13px">Kolom NIS / Username atau Nama</span><select class="inp" id="hk" style="width:100%">${opts(iN >= 0 ? iN : iNm)}</select></label><label class="form"><span style="font-weight:600;font-size:13px">Kolom waktu mulai</span><select class="inp" id="hm" style="width:100%">${opts(iM)}</select></label><label class="form"><span style="font-weight:600;font-size:13px">Kolom waktu selesai</span><select class="inp" id="hs" style="width:100%">${opts(iS)}</select></label></div><div id="hsm" style="margin-top:10px"></div><div class="row end" style="margin-top:10px"><button class="btn pri" id="hgo" disabled>Impor</button></div>`;
+    let ready = [];
+    const nn = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const calc = () => {
+      const mode = $('#hmode', w).value, k = +$('#hk', w).value, m = +$('#hm', w).value, sc = +$('#hs', w).value, sum = $('#hsm', w), go = $('#hgo', w);
+      if (k < 0 || m < 0 || sc < 0) { sum.innerHTML = '<span class="mu">Pilih kolom peserta, waktu mulai, dan waktu selesai.</span>'; go.disabled = true; return; }
+      const base = pesertaFor(S.hu), byKey = new Map(base.map(p => [mode === 'nis' ? p.id : nn(p.nama), p])), map = new Map(); let miss = [], invalid = 0;
+      for (const r of data) { const raw = String(r[k]).trim(), key = mode === 'nis' ? idFrom(raw.replace(/\.0+$/, '')) : nn(raw), mt = parseFormsTime(r[m]), st = parseFormsTime(r[sc]); if (!key) { invalid++; continue; }
+        const p = byKey.get(key); if (!p) { miss.push(raw); continue; } const prev = map.get(p.id); if (prev && prev.selesaiForms >= st) continue; map.set(p.id, { pesertaId: p.id, ujianId: S.hu, hadirForms: true, mulaiForms: mt, selesaiForms: st }); }
+      ready = [...map.values()].map(x => ({ ...(S.nm && S.nm[x.pesertaId] ? S.nm[x.pesertaId] : {}), ...x }));
+      sum.innerHTML = `<b>${ready.length}</b> peserta hadir siap diimpor. ${invalid ? `${invalid} baris dilewati. ` : ''}${miss.length ? `<br><span style="color:var(--wa)">${miss.length} baris tidak cocok dengan peserta ujian ini: ${esc(miss.slice(0, 6).join(', '))}${miss.length > 6 ? ', ...' : ''}</span>` : ''}`;
+      go.disabled = !ready.length;
+    };
+    ['hmode', 'hk', 'hm', 'hs'].forEach(i => $('#' + i, w).onchange = calc); calc();
+    $('#hgo', w).onclick = async ev => { await busy(ev.target, async () => { try { await DB.saveNilaiMany(ready); w.remove(); toast(ready.length + ' data hadir diimpor.'); loadHadir(); } catch (x) { toast('Gagal impor: ' + x.message, 'er'); } }); };
   };
 };
 

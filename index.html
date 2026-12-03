@@ -1517,12 +1517,22 @@ function drawHadir() {
   $('#tb').innerHTML = s.length ? s.map((p, i) => { const n = S.hm[p.id], d = durMenit(n); return `<tr>${nTd(i)}<td>${esc(p.id)}</td><td>${esc(p.nama)}</td><td>${esc(p.kelas)}</td><td>${esc(p.ruang || '-')}</td><td>${n ? badge('Hadir', 'green') : badge('Tidak hadir', 'red')}</td><td>${n ? fmtJam(n.mulaiForms) : '-'}</td><td>${n ? fmtJam(n.selesaiForms) : '-'}</td><td>${d ? d + ' mnt' : '-'}</td></tr>`; }).join('') : `<tr><td colspan="9">${empty('Tidak ada data yang cocok.')}</td></tr>`;
 }
 ACT.hExp = () => { const u = C.ujian.find(x => x.id === S.hu); download(`daftar-hadir-${idFrom(u?.judul || 'ujian')}.csv`, csvLine(['no', 'nis', 'nama', 'kelas', 'ruang', 'status', 'waktu mulai', 'waktu selesai', 'durasi (menit)']) + '\n' + hadirRows().map((p, i) => { const n = S.hm[p.id]; return csvLine([i + 1, p.id, p.nama, p.kelas, p.ruang || '', n ? 'Hadir' : 'Tidak hadir', n ? fmtDT(n.mulaiForms) : '', n ? fmtDT(n.selesaiForms) : '', durMenit(n) || '']); }).join('\n')); };
-ACT.hPdf = async b => { await busy(b, async () => { try {
+ACT.hPdf = () => {
+  const hasR = hadirRows().some(p => p.ruang);
+  const w = openModal('Cetak Laporan Daftar Hadir (PDF)', `<form id="hpf" class="form"><p class="mu" style="margin:0">Pilih kolom tambahan yang ingin ditampilkan di PDF.</p><label class="ck"><input type="checkbox" name="r" ${hasR ? 'checked' : ''}> Tampilkan kolom <b>Ruang</b></label><label class="ck"><input type="checkbox" name="d" checked> Tampilkan kolom <b>Durasi</b></label><div class="row end"><button type="button" class="btn ghost" data-close>Batal</button><button class="btn pri">Unduh PDF</button></div></form>`);
+  $('#hpf', w).onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); await busy(e.target.querySelector('.pri'), async () => { try { await hadirPdf({ ruang: !!f.get('r'), durasi: !!f.get('d') }); w.remove(); toast('PDF dibuat.'); } catch (x) { toast('Gagal membuat PDF: ' + x.message, 'er'); } }); };
+};
+async function hadirPdf(o) {
   const u = C.ujian.find(x => x.id === S.hu), L = hadirRows(), doc = await newPdf('landscape'); let y = pdfKop(doc);
   y = pdfTitle(doc, y, 'LAPORAN DAFTAR HADIR UJIAN', [['Ujian', u.judul], ['Mata pelajaran', u.mapel || '-'], ['Tingkat', tkOf(u)], ['Pelaksanaan', `${fmtDT(u.mulai)} s.d. ${fmtDT(u.selesai)}`], ['Kehadiran', `${L.filter(p => S.hm[p.id]).length} hadir dari ${L.length} peserta`]]);
-  y = pdfTable(doc, { startY: y, head: [['No', 'NIS', 'Nama', 'Kelas', 'Ruang', 'Status', 'Waktu mulai', 'Waktu selesai', 'Durasi']], body: L.map((p, i) => { const n = S.hm[p.id], d = durMenit(n); return [i + 1, p.id, p.nama, p.kelas || '', p.ruang || '-', n ? 'Hadir' : 'Tidak hadir', n ? fmtJam(n.mulaiForms) : '-', n ? fmtJam(n.selesaiForms) : '-', d ? d + ' mnt' : '-']; }), columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 1: { cellWidth: 24 }, 3: { cellWidth: 20 }, 4: { cellWidth: 22 }, 5: { cellWidth: 24 } }, headStyles: { fillColor: [225, 228, 235], textColor: 0, halign: 'center', fontStyle: 'bold' } });
-  pdfTtd(doc, y + 4); pdfSave(doc, `laporan-hadir-${slug(u.judul)}.pdf`); toast('PDF dibuat.');
-} catch (x) { toast('Gagal membuat PDF: ' + x.message, 'er'); } }); };
+  const cols = [['No', (p, n, i) => i + 1, { halign: 'center', cellWidth: 10 }], ['NIS', p => p.id, { cellWidth: 24 }], ['Nama', p => p.nama, {}], ['Kelas', p => p.kelas || '', { cellWidth: 20 }]];
+  if (o.ruang) cols.push(['Ruang', p => p.ruang || '-', { cellWidth: 22 }]);
+  cols.push(['Status', (p, n) => n ? 'Hadir' : 'Tidak hadir', { cellWidth: 24 }], ['Waktu mulai', (p, n) => n ? fmtJam(n.mulaiForms) : '-', {}], ['Waktu selesai', (p, n) => n ? fmtJam(n.selesaiForms) : '-', {}]);
+  if (o.durasi) cols.push(['Durasi', (p, n) => { const d = durMenit(n); return d ? d + ' mnt' : '-'; }, { cellWidth: 22 }]);
+  const cs = {}; cols.forEach((c, i) => { if (Object.keys(c[2]).length) cs[i] = c[2]; });
+  y = pdfTable(doc, { startY: y, head: [cols.map(c => c[0])], body: L.map((p, i) => { const n = S.hm[p.id]; return cols.map(c => c[1](p, n, i)); }), columnStyles: cs, headStyles: { fillColor: [225, 228, 235], textColor: 0, halign: 'center', fontStyle: 'bold' } });
+  pdfTtd(doc, y + 4); pdfSave(doc, `laporan-hadir-${slug(u.judul)}.pdf`);
+}
 ACT.hImp = () => {
   const w = openModal('Impor Daftar Hadir dari Microsoft Forms', `<p class="mu">Unggah hasil ekspor Microsoft Forms (<b>Open in Excel</b> &rarr; .xlsx) atau CSV. Kolom waktu mulai (<i>Start time</i>) dan waktu selesai (<i>Completion time</i>) dibaca otomatis.</p><input type="file" id="hff" accept=".xlsx,.xls,.csv,.txt"><div id="hio" style="margin-top:12px"></div>`, { wide: true });
   $('#hff', w).onchange = async e => {

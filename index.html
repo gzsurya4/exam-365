@@ -628,6 +628,53 @@ background:#DDE8E6!important;color:#2F4A44}
 #app .card.uc .tok{background:#fff;border:1px solid #E2E8F0;color:#0D47A1}
 #app .card.uc .rdd,#app .card.uc summary,#app .card.uc details{background:rgba(255,255,255,.75)!important}
 #app .card.uc .btn{background:#fff}
+
+/* ===== CBT: ujian langsung di aplikasi (gaya TKA) ===== */
+#app .exam .cbwrap{flex:1;min-height:0;overflow:auto;background:#fff;-webkit-overflow-scrolling:touch}
+#app .exam .cbwrap input,#app .exam .cbwrap textarea,#app .exam .cbwrap select{-webkit-user-select:text;user-select:text}
+.cb{--cbfs:17px;max-width:1180px;margin:0 auto;padding:14px 16px 24px;color:#1e293b}
+.cb-bar{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:10px;border-bottom:2px solid #e2e8f0}
+.cb-no{font-size:20px;font-weight:800}
+.cb-fs{margin-top:6px;font-size:13px;color:#475569;display:flex;align-items:center;gap:6px}
+.cb-fs button{border:1px solid #cbd5e1;background:#fff;border-radius:6px;width:30px;height:30px;font-weight:700;cursor:pointer;color:#334155}
+.cb-fs button.on{background:#1976D2;border-color:#1976D2;color:#fff}
+.cb-r{display:flex;align-items:center;gap:10px}
+.cb-sv{font-size:12px;color:#64748b}
+.cb-dl{border:1px solid #1976D2;color:#1976D2;background:#fff;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}
+.cb-grid{display:flex;flex-wrap:wrap;gap:8px;padding:12px;margin:10px 0;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc}
+.cb-grid button{width:42px;height:42px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;color:#334155}
+.cb-grid button.ok{background:#2E9D57;border-color:#2E9D57;color:#fff}
+.cb-grid button.rg{background:#F59E0B;border-color:#F59E0B;color:#fff}
+.cb-grid button.cur{outline:3px solid #1976D2;outline-offset:1px}
+.cb-lg{flex-basis:100%;font-size:12px;color:#475569;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cb-lg span{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #cbd5e1;background:#fff}
+.cb-lg span.ok{background:#2E9D57;border-color:#2E9D57}.cb-lg span.rg{background:#F59E0B;border-color:#F59E0B}
+.cb-main{display:grid;grid-template-columns:1.15fr 1fr;gap:0;margin-top:14px;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden}
+.cb-q{padding:18px;font-size:var(--cbfs);line-height:1.6;border-right:1px solid #e2e8f0;background:#fff}
+.cb-qt{white-space:normal}
+.cb-img{max-width:100%;border-radius:8px;margin-top:12px;border:1px solid #e2e8f0}
+.cb-a{padding:18px;font-size:var(--cbfs);background:#f8fafc}
+.cb-hint{font-size:.8em;color:#64748b;margin-bottom:12px;font-weight:600}
+.cb-o{display:flex;align-items:flex-start;gap:10px;padding:11px 12px;margin-bottom:8px;border:1.5px solid #cbd5e1;border-radius:10px;background:#fff;cursor:pointer;line-height:1.45}
+.cb-o.on{border-color:#1976D2;background:#E8F2FD}
+.cb-o input{margin-top:5px;accent-color:#1976D2;width:18px;height:18px;flex:none}
+.cb-lt{font-weight:800;color:#1976D2;flex:none}
+.cb-clr{border:0;background:none;color:#E53935;font-weight:700;cursor:pointer;padding:6px 0}
+.cb-t{width:100%;border-collapse:collapse;background:#fff;border:1px solid #cbd5e1;border-radius:8px}
+.cb-t th,.cb-t td{border:1px solid #e2e8f0;padding:10px;text-align:left;vertical-align:middle}
+.cb-t th{background:#eef2f7;font-size:.85em}
+.cb-t td:nth-child(n+2){text-align:center}
+.cb-t td input[type=radio]{width:20px;height:20px;accent-color:#1976D2}
+.cb-t select{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:inherit}
+.cb-in{width:100%;border:1.5px solid #cbd5e1;border-radius:10px;padding:12px;font-size:inherit;font-family:inherit;background:#fff}
+.cb-in:focus{outline:none;border-color:#1976D2}
+.cb-foot{display:flex;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap}
+.cb-b{border:0;border-radius:10px;padding:12px 20px;font-weight:800;font-size:15px;color:#fff;cursor:pointer;flex:1 1 150px}
+.cb-b.red{background:#E53935}.cb-b.blu{background:#1976D2}.cb-b.yel{background:#F59E0B}.cb-b.yel.on{background:#B45309}
+.cb-b:disabled{opacity:.4;cursor:not-allowed}
+.sq .ib{margin-left:2px}
+.sqr{display:flex;gap:8px;align-items:center;margin-bottom:6px}.sqr .inp{flex:1}
+@media(max-width:820px){.cb-main{grid-template-columns:1fr}.cb-q{border-right:0;border-bottom:1px solid #e2e8f0}.cb-no{font-size:17px}}
 </style>
 </head>
 <body>
@@ -764,7 +811,7 @@ const badge = (t, c) => `<span class="badge ${c}">${esc(t)}</span>`;
 /* ===================== DATABASE: MODE PREVIEW (MEMORI) ===================== */
 const MEM = {}; // satu penyimpanan memori bersama untuk Nerin Exam365 dan BAP (hanya IS_PREVIEW)
 async function createMemoryDB() {
-  const T = MEM; ['siswa', 'akunPeserta', 'ujian', 'ujian_admin', 'akses', 'sesi', 'nilai', 'pelanggaran', 'pengaturan', 'sesiLogin', 'settings'].forEach(c => { T[c] = T[c] || {}; });
+  const T = MEM; ['siswa', 'akunPeserta', 'ujian', 'ujian_admin', 'akses', 'sesi', 'nilai', 'pelanggaran', 'pengaturan', 'sesiLogin', 'settings', 'soalPub', 'soalKunci', 'jawaban'].forEach(c => { T[c] = T[c] || {}; });
   const subs = [];
   const cl = o => JSON.parse(JSON.stringify(o));
   const rs = d => { const o = {}; for (const k in d) o[k] = d[k] === SERVER ? Date.now() : d[k]; return o; };
@@ -795,8 +842,11 @@ async function createMemoryDB() {
     listPeserta: async () => list('siswa'), savePeserta: async (id, d) => savePes(id, d),
     savePesertaMany: async a => a.forEach(x => savePes(x.id, x.data)), deletePeserta: async id => { del('siswa', id); del('akunPeserta', id); },
     listUjian: async () => list('ujian'), listUjianTingkat: async t => list('ujian', x => [t, 'SEMUA'].includes(x.lingkup)), saveUjian: async (id, d) => set('ujian', id, d),
+    getSoalPub: async id => get('soalPub', id), saveSoalPub: async (id, d) => set('soalPub', id, d), deleteSoalPub: async id => del('soalPub', id), listSoalPub: async r => list('soalPub', x => x.ref === r),
+    getSoalKunci: async id => get('soalKunci', id), saveSoalKunci: async (id, d) => set('soalKunci', id, d), deleteSoalKunci: async id => del('soalKunci', id), listSoalKunci: async r => list('soalKunci', x => x.ref === r),
+    getJawaban: async (u, p) => get('jawaban', u + '_' + p), saveJawaban: async (u, p, d) => set('jawaban', u + '_' + p, d), listJawaban: async u => list('jawaban', x => x.ujianId === u),
     getUjianAdmin: async id => get('ujian_admin', id), saveUjianAdmin: async (id, d) => set('ujian_admin', id, d),
-    deleteUjian: async id => { del('ujian', id); del('ujian_admin', id); ['sesi', 'nilai', 'pelanggaran'].forEach(c => list(c, x => x.ujianId === id).forEach(x => del(c, x.id))); },
+    deleteUjian: async id => { del('ujian', id); del('ujian_admin', id); ['sesi', 'nilai', 'pelanggaran', 'soalPub', 'soalKunci', 'jawaban'].forEach(c => list(c, x => x.ujianId === id).forEach(x => del(c, x.id))); },
     getAkses: async h => { const a = get('akses', h), n = Date.now(); return a && (!a.dari || (n >= a.dari && n <= a.sampai)) ? a : null; }, saveAkses: async (h, d) => set('akses', h, d), deleteAkses: async h => del('akses', h),
     getSesi: async (u, p) => get('sesi', u + '_' + p), saveSesi: async (u, p, d) => set('sesi', u + '_' + p, d), deleteSesi: async (u, p) => del('sesi', u + '_' + p),
     listSesi: async u => list('sesi', x => x.ujianId === u), watchSesi: (u, p, cb) => watch('sesi', u + '_' + p, cb),
@@ -843,8 +893,11 @@ function createFirestoreDB(fs, db) {
     // Query satu field dengan "in" tidak memerlukan composite index.
     listUjianTingkat: t => all(query(collection(db, 'ujian'), where('lingkup', 'in', t ? [t, 'SEMUA'] : ['SEMUA']))),
     saveUjian: (id, d) => set('ujian', id, d),
+    getSoalPub: id => one('soalPub', id), saveSoalPub: (id, d) => set('soalPub', id, d), deleteSoalPub: id => del('soalPub', id), listSoalPub: r => all(query(collection(db, 'soalPub'), where('ref', '==', r))),
+    getSoalKunci: id => one('soalKunci', id), saveSoalKunci: (id, d) => set('soalKunci', id, d), deleteSoalKunci: id => del('soalKunci', id), listSoalKunci: r => all(query(collection(db, 'soalKunci'), where('ref', '==', r))),
+    getJawaban: (u, p) => one('jawaban', u + '_' + p), saveJawaban: (u, p, d) => set('jawaban', u + '_' + p, d), listJawaban: u => all(byU('jawaban', u)),
     getUjianAdmin: id => one('ujian_admin', id), saveUjianAdmin: (id, d) => set('ujian_admin', id, d),
-    deleteUjian: async id => { const ops = [b => b.delete(ref('ujian', id)), b => b.delete(ref('ujian_admin', id))]; for (const c of ['sesi', 'nilai', 'pelanggaran']) (await getDocs(byU(c, id))).docs.forEach(d => ops.push(b => b.delete(d.ref))); await bulk(ops); },
+    deleteUjian: async id => { const ops = [b => b.delete(ref('ujian', id)), b => b.delete(ref('ujian_admin', id))]; for (const c of ['sesi', 'nilai', 'pelanggaran', 'soalPub', 'soalKunci', 'jawaban']) (await getDocs(byU(c, id))).docs.forEach(d => ops.push(b => b.delete(d.ref))); await bulk(ops); },
     getAkses: h => one('akses', h), saveAkses: (h, d) => set('akses', h, d), deleteAkses: h => del('akses', h),
     getSesi: (u, p) => one('sesi', u + '_' + p), saveSesi: (u, p, d) => set('sesi', u + '_' + p, d), deleteSesi: (u, p) => del('sesi', u + '_' + p),
     listSesi: u => all(byU('sesi', u)), watchSesi: (u, p, cb) => watch('sesi', u + '_' + p, cb),
@@ -899,7 +952,7 @@ const MENU_ADMIN = [
   { k: 'm_siswa', t: 'Daftar Peserta', i: 'users' }, { k: 'm_pengawas', t: 'Pengawas', i: 'shield' },
   { h: 'Ujian' },
   { k: 'ujian', t: 'Data Ujian', s: 'Ujian', i: 'calendar', mob: 1, pri: 1 }, { k: 'pantau', t: 'Pantauan Ujian', s: 'Pantau', i: 'activity', mob: 1, pri: 1 },
-  { k: 'nilai', t: 'Rekap Nilai', s: 'Nilai', i: 'award', mob: 1, pri: 1 }, { k: 'arsip', t: 'Arsip Ujian', s: 'Arsip', i: 'archive' }, { k: 'log', t: 'Log Pelanggaran', s: 'Log', i: 'alert', mob: 1 },
+  { k: 'soal', t: 'Bank Soal', s: 'Soal', i: 'book' }, { k: 'nilai', t: 'Rekap Nilai', s: 'Nilai', i: 'award', mob: 1, pri: 1 }, { k: 'arsip', t: 'Arsip Ujian', s: 'Arsip', i: 'archive' }, { k: 'log', t: 'Log Pelanggaran', s: 'Log', i: 'alert', mob: 1 },
   { h: 'Administrasi Ujian' },
   { k: 'adm_absen', t: 'Absen Ruang', s: 'Absen', i: 'users', mob: 1 }, { k: 'adm_kartu', t: 'Kartu Ujian', s: 'Kartu', i: 'file', mob: 1 },
   { h: 'Berita Acara Pelaksanaan' },
@@ -1201,7 +1254,7 @@ function drawUjian(full) {
   const tipeSet = [...new Set([...Object.keys(TIPE), ...uj.map(u => u.tipe).filter(Boolean)])];
   const names = u => (S.jmap[u.id] || []).map(j => j.ruangNama).sort((x, y) => x.localeCompare(y, 'id', { numeric: true }));
   const card = u => { const st = u.draft ? ['DRAFT', 'amber'] : UJB[ujStatus(u, now)], a = S.adm[u.id] || {}, arsip = !u.draft && u.selesai < now;
-    return `<div class="card uc tk-${esc(u.tingkat || 'SEMUA')}${u.draft ? ' isdraft' : ''}"><div class="row" style="justify-content:space-between;align-items:flex-start"><h3>${esc(u.judul)}</h3>${badge(st[0], st[1])}</div><div class="meta">${subline(u)}<span>${fmtDT(u.mulai)} &rarr; ${fmtDT(u.selesai)}${u.jamKe ? ' &bull; Jam ke-' + u.jamKe : ''}</span>${ruangDD(names(u))}</div>${u.draft ? '<div class="note info" style="margin:8px 0 0">Draf — belum aktif dan belum tampil bagi peserta/pengawas. Klik <b>Ubah</b> lalu <b>Simpan</b> untuk mengaktifkan.</div>' : arsip ? '' : `${u.tokMasukOn === false ? `<div class="tokrow"><span class="mu">Token masuk</span><span class="badge">Nonaktif</span><button class="btn sm" data-act="uSw" data-k="m" data-id="${u.id}">Aktifkan</button></div>` : `<div class="tokrow"><span class="mu">Token</span><span class="tok" data-tk="${u.id}">${esc(a.token || '-')}</span><small class="cd mu" data-cd="${u.id}"></small><button class="ib" data-act="uCopy" data-id="${u.id}" title="Salin token">${ic('copy', 16)}</button><button class="ib" data-act="uTok" data-id="${u.id}" title="Buat token baru">${ic('refresh', 16)}</button><button class="btn sm" data-act="uSw" data-k="m" data-id="${u.id}" title="Peserta bisa masuk tanpa token">Nonaktifkan</button></div>`}${u.tokKeluarOn === false ? `<div class="tokrow"><span class="mu">Token keluar</span><span class="badge">Nonaktif</span><button class="btn sm" data-act="uSw" data-k="k" data-id="${u.id}">Aktifkan</button></div>` : `<div class="tokrow"><span class="mu">Token keluar</span><span class="tok out" id="to_${u.id}">${esc(a.keluar || '-')}</span><button class="ib" data-act="uCopyOut" data-id="${u.id}" title="Salin token keluar">${ic('copy', 16)}</button><button class="ib" data-act="uTokOut" data-id="${u.id}" title="Buat token keluar baru">${ic('refresh', 16)}</button><button class="btn sm" data-act="uSw" data-k="k" data-id="${u.id}" title="Peserta bisa keluar tanpa token">Nonaktifkan</button></div>`}`}<div class="row end" style="margin-top:10px;flex-wrap:wrap">${arsip ? `<button class="btn sm" data-act="uNilai" data-id="${u.id}">${ic('award', 15)}Rekap nilai</button><button class="btn sm" data-act="goPantau" data-id="${u.id}">${ic('activity', 15)}Pantauan</button><button class="btn sm" data-act="uArsipkan" data-id="${u.id}">${ic('archive', 15)}Arsipkan</button>` : ''}<button class="btn sm" data-act="uEdit" data-id="${u.id}">${ic('edit', 15)}Ubah</button><button class="btn sm" data-act="uDup" data-id="${u.id}" title="Buat salinan ujian ini">${ic('copy', 15)}Duplikat</button><button class="btn sm" data-act="uDel" data-id="${u.id}">${ic('trash', 15)}Hapus</button></div></div>`; };
+    return `<div class="card uc tk-${esc(u.tingkat || 'SEMUA')}${u.draft ? ' isdraft' : ''}"><div class="row" style="justify-content:space-between;align-items:flex-start"><h3>${esc(u.judul)}</h3>${badge(st[0], st[1])}</div><div class="meta">${subline(u)}<span>${fmtDT(u.mulai)} &rarr; ${fmtDT(u.selesai)}${u.jamKe ? ' &bull; Jam ke-' + u.jamKe : ''}</span>${ruangDD(names(u))}</div>${u.draft ? '<div class="note info" style="margin:8px 0 0">Draf — belum aktif dan belum tampil bagi peserta/pengawas. Klik <b>Ubah</b> lalu <b>Simpan</b> untuk mengaktifkan.</div>' : arsip ? '' : `${u.tokMasukOn === false ? `<div class="tokrow"><span class="mu">Token masuk</span><span class="badge">Nonaktif</span><button class="btn sm" data-act="uSw" data-k="m" data-id="${u.id}">Aktifkan</button></div>` : `<div class="tokrow"><span class="mu">Token</span><span class="tok" data-tk="${u.id}">${esc(a.token || '-')}</span><small class="cd mu" data-cd="${u.id}"></small><button class="ib" data-act="uCopy" data-id="${u.id}" title="Salin token">${ic('copy', 16)}</button><button class="ib" data-act="uTok" data-id="${u.id}" title="Buat token baru">${ic('refresh', 16)}</button><button class="btn sm" data-act="uSw" data-k="m" data-id="${u.id}" title="Peserta bisa masuk tanpa token">Nonaktifkan</button></div>`}${u.tokKeluarOn === false ? `<div class="tokrow"><span class="mu">Token keluar</span><span class="badge">Nonaktif</span><button class="btn sm" data-act="uSw" data-k="k" data-id="${u.id}">Aktifkan</button></div>` : `<div class="tokrow"><span class="mu">Token keluar</span><span class="tok out" id="to_${u.id}">${esc(a.keluar || '-')}</span><button class="ib" data-act="uCopyOut" data-id="${u.id}" title="Salin token keluar">${ic('copy', 16)}</button><button class="ib" data-act="uTokOut" data-id="${u.id}" title="Buat token keluar baru">${ic('refresh', 16)}</button><button class="btn sm" data-act="uSw" data-k="k" data-id="${u.id}" title="Peserta bisa keluar tanpa token">Nonaktifkan</button></div>`}`}<div class="row end" style="margin-top:10px;flex-wrap:wrap">${arsip ? `<button class="btn sm" data-act="uNilai" data-id="${u.id}">${ic('award', 15)}Rekap nilai</button><button class="btn sm" data-act="goPantau" data-id="${u.id}">${ic('activity', 15)}Pantauan</button><button class="btn sm" data-act="uArsipkan" data-id="${u.id}">${ic('archive', 15)}Arsipkan</button>` : ''}<button class="btn sm" data-act="uEdit" data-id="${u.id}">${ic('edit', 15)}Ubah</button><button class="btn sm" data-act="uSoal" data-id="${u.id}" title="Kelola soal" style="${u.mode === 'native' ? '' : 'display:none'}">${ic('book', 15)}Soal</button><button class="btn sm" data-act="uDup" data-id="${u.id}" title="Buat salinan ujian ini">${ic('copy', 15)}Duplikat</button><button class="btn sm" data-act="uDel" data-id="${u.id}">${ic('trash', 15)}Hapus</button></div></div>`; };
   let body;
   if (!L.length) body = empty(S.uMode === 'selesai' ? 'Tidak ada ujian selesai yang belum diarsipkan.' : 'Tidak ada ujian pada filter ini.');
   else {
@@ -1286,7 +1339,8 @@ ACT.uDup = async b => {
   await busy(b, async () => { try {
     const id = newId(), judul = u.judul + ' (Salinan)', { id: _i, ...rest } = u;
     await DB.saveUjian(id, { ...rest, judul, ruangIds: [], ruangNama: [], aktif: false, lingkup: 'NONAKTIF', draft: false, adaKeluar: true });
-    if (sa.formUrl) await applyToken({ id, judul, mulai: u.mulai, selesai: u.selesai }, {}, sa.formUrl, false, { masukOn: u.tokMasukOn !== false, keluarOn: u.tokKeluarOn !== false });
+    let fu = sa.formUrl; if (fu && fu.startsWith('native:')) fu = await cbtClone(fu.slice(7), id);
+    if (fu) await applyToken({ id, judul, mulai: u.mulai, selesai: u.selesai }, {}, fu, false, { masukOn: u.tokMasukOn !== false, keluarOn: u.tokKeluarOn !== false });
     toast('Duplikat dibuat (nonaktif, belum ada ruang). Klik Ubah pada kartu "' + judul + '" untuk mengatur tingkat, ruang, dan mengaktifkannya.'); PAGES.ujian();
   } catch (x) { toast('Gagal menduplikat: ' + x.message, 'er'); } });
 };
@@ -1302,7 +1356,8 @@ function ujianForm(u, src) {
   <div class="two"><label>Jam mulai<input class="inp" type="time" name="jm" required value="${jm}"></label><label>Jam selesai<input class="inp" type="time" name="js" required value="${js}"></label></div>
   <label>Durasi pengerjaan (menit)<input class="inp" type="number" name="d" min="1" max="600" required value="${s0?.durasiMenit || 60}"></label>
   <div class="fldset"><b>Ruang ujian</b><small class="mu"> &mdash; menjadi jadwal pengawas dan BAP</small><label class="ck" style="margin:8px 0;font-weight:700"><input type="checkbox" id="rall" onchange="this.closest('.fldset').querySelectorAll('input[name=rg]').forEach(c=>c.checked=this.checked)"> Pilih semua ruang</label><div class="rchk">${(S.ruangFull || []).map(r => `<label class="ck"><input type="checkbox" name="rg" value="${esc(r.id)}" ${pilih.has(r.id) ? 'checked' : ''}> ${esc(r.nama)}</label>`).join('') || '<span class="mu">Belum ada ruang. Tambahkan di Data Master &rarr; Ruang.</span>'}</div></div>
-  <label>Link / kode embed Microsoft Forms<textarea class="inp" name="f" rows="3" required placeholder="Tempel kode embed (iframe) atau link dari Share &rarr; Embed di Microsoft Forms">${esc(af.formUrl || dfu)}</textarea></label><div class="fldset"><label class="ck"><input type="checkbox" name="tmOn" ${s0?.tokMasukOn === false ? '' : 'checked'}> <b>Wajibkan token masuk</b> <small class="mu">(peserta memasukkan token untuk membuka ujian)</small></label><label class="ck"><input type="checkbox" name="tkOn" ${s0?.tokKeluarOn === false ? '' : 'checked'}> <b>Wajibkan token keluar</b> <small class="mu">(peserta memasukkan token saat menekan Keluar/Selesai)</small></label></div>${tokMode() === 'manual' ? `<label>Token masuk (mode manual, 4-12 huruf/angka)<input class="inp" name="tm" maxlength="12" placeholder="Kosongkan untuk dibuat acak" value="${esc(a.seed ? '' : (a.token || ''))}" style="text-transform:uppercase"></label>` : ''}<label>Token keluar (dipakai peserta saat menekan Keluar / Selesai)<input class="inp" name="tk" maxlength="12" placeholder="Kosongkan untuk dibuat acak" value="${esc(a.keluar || '')}" style="text-transform:uppercase"></label><label class="ck"><input type="checkbox" name="a" ${((s0 && !s0.draft) ? s0.aktif : true) ? 'checked' : ''}> Ujian aktif (dapat diakses sesuai jadwal)</label><div class="row end"><button type="button" class="btn ghost" data-close>Batal</button>${(!u || u.draft) ? '<button type="button" class="btn" data-act="uDraftSave">Simpan draf</button>' : ''}<button class="btn pri">Simpan</button></div></form>`, { wide: true });
+  <label>Jenis ujian<select class="inp" name="mode" style="width:100%" onchange="var n=this.value==='native';this.closest('form').querySelector('#fwrap').style.display=n?'none':'';this.closest('form').querySelector('#fwrap textarea').required=!n;this.closest('form').querySelector('#nnote').style.display=n?'':'none'"><option value="forms" ${s0?.mode === 'native' ? '' : 'selected'}>Microsoft Forms 365 (tempel link embed)</option><option value="native" ${s0?.mode === 'native' ? 'selected' : ''}>Soal langsung di aplikasi (tampilan CBT ala TKA)</option></select></label><div class="note info" id="nnote" style="margin:0;display:${s0?.mode === 'native' ? '' : 'none'}">Soal dibuat di menu <b>Bank Soal</b> setelah ujian ini disimpan (ketik langsung atau impor Excel/CSV). Nilai objektif dihitung otomatis.</div>
+  <label id="fwrap" style="display:${s0?.mode === 'native' ? 'none' : ''}">Link / kode embed Microsoft Forms<textarea class="inp" name="f" rows="3" ${s0?.mode === 'native' ? '' : 'required'} placeholder="Tempel kode embed (iframe) atau link dari Share &rarr; Embed di Microsoft Forms">${esc(String(af.formUrl || '').startsWith('native:') ? '' : (af.formUrl || dfu))}</textarea></label><div class="fldset"><label class="ck"><input type="checkbox" name="tmOn" ${s0?.tokMasukOn === false ? '' : 'checked'}> <b>Wajibkan token masuk</b> <small class="mu">(peserta memasukkan token untuk membuka ujian)</small></label><label class="ck"><input type="checkbox" name="tkOn" ${s0?.tokKeluarOn === false ? '' : 'checked'}> <b>Wajibkan token keluar</b> <small class="mu">(peserta memasukkan token saat menekan Keluar/Selesai)</small></label></div>${tokMode() === 'manual' ? `<label>Token masuk (mode manual, 4-12 huruf/angka)<input class="inp" name="tm" maxlength="12" placeholder="Kosongkan untuk dibuat acak" value="${esc(a.seed ? '' : (a.token || ''))}" style="text-transform:uppercase"></label>` : ''}<label>Token keluar (dipakai peserta saat menekan Keluar / Selesai)<input class="inp" name="tk" maxlength="12" placeholder="Kosongkan untuk dibuat acak" value="${esc(a.keluar || '')}" style="text-transform:uppercase"></label><label class="ck"><input type="checkbox" name="a" ${((s0 && !s0.draft) ? s0.aktif : true) ? 'checked' : ''}> Ujian aktif (dapat diakses sesuai jadwal)</label><div class="row end"><button type="button" class="btn ghost" data-close>Batal</button>${(!u || u.draft) ? '<button type="button" class="btn" data-act="uDraftSave">Simpan draf</button>' : ''}<button class="btn pri">Simpan</button></div></form>`, { wide: true });
   if (!u) {
     const F = $('#uf', w); if (draft) applyDraft(F, draft.v);
     let tm; const sv = () => { clearTimeout(tm); tm = setTimeout(() => saveDraft(F, true), 500); };
@@ -1316,14 +1371,14 @@ function ujianForm(u, src) {
       return busy(e.target.querySelector('.pri'), async () => { try {
         const id = u?.id || newId(), tg = f.get('tg') || '', mT = new Date(tg + 'T' + (f.get('jm') || '00:00')).getTime(), sT = new Date(tg + 'T' + (f.get('js') || '00:00')).getTime(), now2 = Date.now();
         const mapelNama = (f.get('m') || '').trim(), mp = mapelNama ? await ensureMapel(mapelNama) : { id: '' }, tipe = f.get('tp') === 'LAIN' ? String(f.get('tl') || '').trim() : String(f.get('tp') || '');
-        await DB.saveUjian(id, { judul, mapel: mapelNama, mapelId: mp.id, tanggal: tg, jamKe: +f.get('jk') || 0, jamMulai: f.get('jm') || '', jamSelesai: f.get('js') || '', ruangIds: f.getAll('rg'), ruangNama: [], mulai: isFinite(mT) ? mT : now2, selesai: isFinite(sT) ? sT : now2 + 7200000, durasiMenit: +f.get('d') || 0, aktif: false, tingkat: f.get('t'), tipe, adaKeluar: true, tokMasukOn: !!f.get('tmOn'), tokKeluarOn: !!f.get('tkOn'), lingkup: 'NONAKTIF', draft: true });
+        await DB.saveUjian(id, { judul, mapel: mapelNama, mapelId: mp.id, tanggal: tg, jamKe: +f.get('jk') || 0, jamMulai: f.get('jm') || '', jamSelesai: f.get('js') || '', ruangIds: f.getAll('rg'), ruangNama: [], mulai: isFinite(mT) ? mT : now2, selesai: isFinite(sT) ? sT : now2 + 7200000, durasiMenit: +f.get('d') || 0, aktif: false, tingkat: f.get('t'), tipe, mode: f.get('mode') === 'native' ? 'native' : 'forms', adaKeluar: true, tokMasukOn: !!f.get('tmOn'), tokKeluarOn: !!f.get('tkOn'), lingkup: 'NONAKTIF', draft: true });
         try { localStorage.setItem('nx_df_' + id, JSON.stringify({ f: f.get('f') || '' })); } catch { }
         dropDraft(); w.remove(); toast('Draf disimpan. Ujian tampil di kartu Data Ujian berlabel DRAFT.'); PAGES.ujian();
       } catch (x) { toast('Gagal menyimpan draf: ' + x.message, 'er'); } });
     }
     const tgl = f.get('tg'), mulaiT = new Date(tgl + 'T' + f.get('jm')).getTime(), selesaiT = new Date(tgl + 'T' + f.get('js')).getTime();
     if (!(selesaiT > mulaiT)) return toast('Jam selesai harus setelah jam mulai.', 'er');
-    const url = normForms(f.get('f')); if (!url) return toast('Link Microsoft Forms tidak valid (harus dari forms.office.com / forms.microsoft.com).', 'er');
+    const nat = f.get('mode') === 'native'; let url = nat ? '' : normForms(f.get('f')); if (!nat && !url) return toast('Link Microsoft Forms tidak valid (harus dari forms.office.com / forms.microsoft.com).', 'er');
     await busy(e.target.querySelector('.pri'), async () => {
       try {
         const id = u?.id || newId(), token = a.token || genToken(), aktif = !!f.get('a'), tingkat = f.get('t'), jamKe = +f.get('jk'), tipe = f.get('tp') === 'LAIN' ? String(f.get('tl') || '').trim() : String(f.get('tp') || '');
@@ -1331,7 +1386,8 @@ function ujianForm(u, src) {
         const bad = []; for (const j of await BAP.db.list('jadwal', [['tanggal', '==', tgl]])) { if (jMine(j, id) || j.jamKe !== jamKe || !ruangIds.includes(j.ruangId)) continue; const px = Object.values(partsOf(j)).find(p => tingkatBentrok(p.tingkat, tingkat)); if (px) bad.push(j.ruangNama + ' (' + px.mapelNama + ', ' + (px.tingkat === 'SEMUA' ? 'semua tingkat' : 'kelas ' + px.tingkat) + ')'); }
         if (bad.length) throw new Error('Bentrok jam ke-' + jamKe + ': ' + bad.slice(0, 4).join('; ') + (bad.length > 4 ? '; dll' : '') + '. Satu ruang hanya bisa dipakai bersama bila tingkat kelasnya berbeda (misal X dan XI); ruang yang sama dengan tingkat yang sama harus beda jam ke-.');
         const mp = await ensureMapel(mapelNama);
-        await DB.saveUjian(id, { judul, mapel: mapelNama, mapelId: mp.id, tanggal: tgl, jamKe, jamMulai: f.get('jm'), jamSelesai: f.get('js'), ruangIds, ruangNama: ruangIds.map(r => (rm[r] || {}).nama || ''), mulai: mulaiT, selesai: selesaiT, durasiMenit: +f.get('d'), aktif, tingkat, tipe, adaKeluar: true, tokMasukOn: !!f.get('tmOn'), tokKeluarOn: !!f.get('tkOn'), lingkup: aktif ? tingkat : 'NONAKTIF', draft: false });
+        if (nat) { const old = (u && S.adm[id] && String(S.adm[id].formUrl || '').startsWith('native:')) ? S.adm[id].formUrl : ''; const ref = old ? old.slice(7) : rid(20); if (!old) await DB.saveSoalPub(ref, { ref, ujianId: id, meta: true, order: [], acak: false, acakOpsi: false }); url = 'native:' + ref; }
+        await DB.saveUjian(id, { judul, mapel: mapelNama, mapelId: mp.id, tanggal: tgl, jamKe, jamMulai: f.get('jm'), jamSelesai: f.get('js'), ruangIds, ruangNama: ruangIds.map(r => (rm[r] || {}).nama || ''), mulai: mulaiT, selesai: selesaiT, durasiMenit: +f.get('d'), aktif, tingkat, tipe, mode: nat ? 'native' : 'forms', adaKeluar: true, tokMasukOn: !!f.get('tmOn'), tokKeluarOn: !!f.get('tkOn'), lingkup: aktif ? tingkat : 'NONAKTIF', draft: false });
         await applyToken({ id, judul, mulai: mulaiT, selesai: selesaiT }, (u && S.adm[id]) || {}, url, false, { tokMasuk: f.get('tm'), tokKeluar: f.get('tk'), masukOn: !!f.get('tmOn'), keluarOn: !!f.get('tkOn') });
         const blocked = await syncJadwal(id, { tanggal: tgl, jamKe, jamMulai: f.get('jm'), jamSelesai: f.get('js'), mapelId: mp.id, mapelNama, ujianId: id, ujianJudul: judul, jenisUjian: tipe ? tipeLbl(tipe) : '', tingkat }, ruangIds, rm, u?.tanggal);
         if (!u) dropDraft(); try { localStorage.removeItem('nx_df_' + id); } catch { } w.remove(); const msg = []; if (blocked.blocked.length) msg.push('Ruang ' + blocked.blocked.join(', ') + ' tidak dilepas karena sudah punya BAP.'); if (blocked.skipped.length) msg.push('Ruang ' + blocked.skipped.join(', ') + ' sudah punya BAP, tidak digabung.'); toast(msg.length ? 'Ujian disimpan. ' + msg.join(' ') : 'Ujian dan jadwal ruang disimpan.'); PAGES.ujian();
@@ -1434,12 +1490,12 @@ PAGES.nilai = async () => {
   if (!C.ujian.length) { el.innerHTML = `<div class="ph"><h2>Rekap Nilai</h2></div>${empty('Belum ada ujian.')}`; return; }
   if (!S.nu || !C.ujian.some(u => u.id === S.nu)) S.nu = C.ujian[0].id;
   const kelas = [...new Set(C.peserta.map(p => p.kelas).filter(Boolean))].sort();
-  el.innerHTML = `<div class="ph"><h2>Rekap Nilai</h2><div class="row wrap">${ujSelect(S.nu, 'pickNilai')}<button class="btn pri" data-act="nImp">${ic('upload', 16)}Impor Excel/CSV</button><button class="btn" data-act="nExp">${ic('download', 16)}CSV</button><button class="btn pri" data-act="nPdf">${ic('download', 16)}PDF</button></div></div>
+  el.innerHTML = `<div class="ph"><h2>Rekap Nilai</h2><div class="row wrap">${ujSelect(S.nu, 'pickNilai')}${isNative(C.ujian.find(u => u.id === S.nu)) ? `<button class="btn pri" data-act="cHit">${ic('award', 16)}Hitung nilai otomatis</button><button class="btn" data-act="cKor">${ic('edit', 16)}Koreksi uraian</button>` : ''}<button class="btn" data-act="nImp">${ic('upload', 16)}Impor Excel/CSV</button><button class="btn" data-act="nExp">${ic('download', 16)}CSV</button><button class="btn pri" data-act="nPdf">${ic('download', 16)}PDF</button></div></div>
   <div id="nsum" class="grid g4" style="margin-bottom:14px"></div>
   <div class="card"><div class="row wrap gap"><div class="sr">${ic('search', 16)}<input class="inp" placeholder="Cari NIS atau nama" data-inp="q"></div><select class="inp" data-inp="fk"><option value="">Semua kelas</option>${kelas.map(k => `<option>${esc(k)}</option>`).join('')}</select></div><div class="tw"><table class="tbl"><thead><tr><th class="no">No</th><th>NIS</th><th>Nama</th><th>Kelas</th><th>Skor</th><th>Sumber</th><th></th></tr></thead><tbody id="tb"></tbody></table></div><div id="pgn" class="pgn"></div></div>`;
   S.draw = drawNilai; await loadNilai();
 };
-ACT.pickNilai = t => { S.nu = t.value; S.pg = 1; loadNilai(); };
+ACT.pickNilai = t => { S.nu = t.value; S.pg = 1; PAGES.nilai(); };
 async function loadNilai() { try { const L = await DB.listNilai(S.nu); S.nm = {}; L.forEach(n => S.nm[n.pesertaId] = n); drawNilai(); } catch (x) { toast('Gagal memuat nilai: ' + x.message, 'er'); } }
 function drawNilai() {
   const q = (S.q || '').toLowerCase(), v = Object.values(S.nm).map(n => +n.skor).filter(n => !isNaN(n));
@@ -1619,7 +1675,8 @@ async function beginExam(u, formUrl) {
   let sesi; try { sesi = await DB.getSesi(u.id, S.user.id); } catch (x) { return toast('Gagal memuat sesi: ' + x.message, 'er'); }
   if (sesi && sesi.status === 'selesai') return toast('Anda sudah menyelesaikan ujian ini.', 'er');
   X = { u, formUrl, sesi, max: S.cfg.maxPelanggaran || 3, fs: !!S.cfg.wajibFullscreen && !!document.documentElement.requestFullscreen, started: false, locked: false, ended: false, lastV: 0, h: {}, penUntil: 0, dual: false };
-  $('#view').innerHTML = `<div class="exam"><header class="eh glass"><div><b>${esc(u.judul)}</b><small>${esc(u.mapel)} &bull; ${esc(S.user.nama)}</small></div><div class="row wrap gap"><span class="badge amber" id="ev">Pelanggaran 0/${X.max}</span><span class="timer" id="et">--:--</span><button class="btn pri sm" data-act="exFinish" id="efin">Saya sudah mengirim jawaban</button><button class="btn dan sm" data-act="exQuit" id="equit" style="display:none">${ic('logout', 14)}Keluar</button></div></header><div class="ebody"><iframe id="ef" title="Formulir ujian" allow="fullscreen" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe>${S.cfg.watermark !== false ? `<div class="wm" style="background-image:url('${wmUrl()}')"></div>` : ''}<div id="eo"></div></div></div>`;
+  if (formUrl.startsWith('native:')) { try { await cbtLoad(); } catch (x) { X = null; return toast(x.message || 'Soal tidak dapat dimuat.', 'er'); } }
+  $('#view').innerHTML = `<div class="exam"><header class="eh glass"><div><b>${esc(u.judul)}</b><small>${esc(u.mapel)} &bull; ${esc(S.user.nama)}</small></div><div class="row wrap gap"><span class="badge amber" id="ev">Pelanggaran 0/${X.max}</span><span class="timer" id="et">--:--</span><button class="btn pri sm" data-act="exFinish" id="efin" style="${formUrl.startsWith('native:') ? 'display:none' : ''}">Saya sudah mengirim jawaban</button><button class="btn dan sm" data-act="exQuit" id="equit" style="display:none">${ic('logout', 14)}Keluar</button></div></header><div class="ebody">${formUrl.startsWith('native:') ? '<div id="ef" class="cbwrap"></div>' : '<iframe id="ef" title="Formulir ujian" allow="fullscreen" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe>'}${S.cfg.watermark !== false ? `<div class="wm" style="background-image:url('${wmUrl()}')"></div>` : ''}<div id="eo"></div></div></div>`;
   updBadge(); showIntro();
 }
 const ov = (html, cls = '') => { const o = $('#eo'); if (o) o.innerHTML = `<div class="eov"><div class="ebox ${cls}">${html}</div></div>`; };
@@ -1666,7 +1723,7 @@ ACT.exStart = async b => {
     X.end = Math.min(X.sesi.waktuMulai + X.u.durasiMenit * 60000, X.u.selesai);
     if (X.end <= srv()) return finishExam('Waktu ujian telah habis.');
     X.started = true; startMonitor(); updBadge(); ovHide(); const q = $('#equit'); if (q) q.style.display = '';
-    const f = $('#ef'); if (X.formUrl.startsWith('demo:')) f.srcdoc = '<body style="font-family:sans-serif;padding:24px"><h2>Formulir contoh (Microsoft Forms)</h2><p>Ini hanya tampilan contoh pada mode preview.</p><p>1. Berapa hasil 2 + 3?</p><label><input type="radio" name="a"> 4</label><br><label><input type="radio" name="a"> 5</label><br><label><input type="radio" name="a"> 6</label><br><br><button>Kirim</button></body>'; else f.src = X.formUrl;
+    const f = $('#ef'); if (X.native) cbtStart(f); else if (X.formUrl.startsWith('demo:')) f.srcdoc = '<body style="font-family:sans-serif;padding:24px"><h2>Formulir contoh (Microsoft Forms)</h2><p>Ini hanya tampilan contoh pada mode preview.</p><p>1. Berapa hasil 2 + 3?</p><label><input type="radio" name="a"> 4</label><br><label><input type="radio" name="a"> 5</label><br><label><input type="radio" name="a"> 6</label><br><br><button>Kirim</button></body>'; else f.src = X.formUrl;
     const pu = X.sesi.penaltiSampai || 0; if (pu > srv()) { X.penUntil = pu; showPenalty(X.sesi.pelanggaran || 1, 'Ujian dijeda karena penalti sebelumnya', pu); }
   });
 };
@@ -1712,7 +1769,7 @@ function startMonitor() {
     else if (ctl && ['c', 'v', 'x', 'u', 's', 'a'].includes(k)) e.preventDefault(); };
   h.keyup = e => { if (e.key === 'PrintScreen') { try { navigator.clipboard.writeText(' ').catch(() => { }); } catch { } cloak(); violation('Mencoba mengambil tangkapan layar'); } };
   h.print = () => { cloak(); violation('Mencoba mencetak halaman'); };
-  h.blk = e => e.preventDefault();
+  h.blk = e => { if (e.type === 'selectstart') { const t = e.target && e.target.nodeType === 3 ? e.target.parentNode : e.target; if (t && t.closest && t.closest('input,textarea')) return; } e.preventDefault(); };
   h.unl = e => { if (X && X.started && !X.ended) { e.preventDefault(); e.returnValue = ''; } };
   document.addEventListener('visibilitychange', h.vis); window.addEventListener('blur', h.blur); document.addEventListener('fullscreenchange', h.fs);
   document.addEventListener('keydown', h.key, true); document.addEventListener('keyup', h.keyup, true); window.addEventListener('beforeprint', h.print);
@@ -1756,12 +1813,13 @@ async function violation(jenis) {
     await DB.addPelanggaran({ ujianId: X.u.id, pesertaId: S.user.id, nama: S.user.nama, kelas: S.user.kelas || '', jenis, ke: n, waktu: SERVER });
   } catch (e) { console.error(e); }
 }
-ACT.exFinish = async () => { if (!X || X.locked || X.ended) return; if (!X.started) return; const u = X.u; const ok = needExitTok(u) ? await askExitToken(u, 'Token Keluar', 'Pastikan Anda sudah menekan tombol Kirim di formulir. Masukkan <b>Token Keluar</b> dari pengawas untuk mengakhiri ujian.', 'Selesai') : await confirmBox('Pastikan Anda sudah menekan tombol Kirim di formulir. Akhiri ujian sekarang?', 'Akhiri ujian'); if (ok) finishExam('Terima kasih, ujian Anda telah dicatat selesai.'); };
+ACT.exFinish = async () => { if (!X || X.locked || X.ended) return; if (!X.started) return; const u = X.u; if (X.native) { const sm = cbtSummary(), nb = X.cbt.items.length - X.cbt.items.filter(i => isAnswered(i, X.cbt.ans[i.itemId])).length; if (needExitTok(u)) { if (!await askExitToken(u, 'Selesai Mengerjakan', esc(sm) + ' Masukkan <b>Token Keluar</b> dari pengawas untuk mengakhiri ujian.', 'Selesai')) return; } else if (!await confirmBox(sm + (nb ? ' Masih ada soal yang belum dijawab.' : '') + ' Akhiri ujian sekarang? Jawaban tidak dapat diubah setelah itu.', 'Akhiri ujian')) return; return finishExam('Terima kasih, jawaban Anda telah tersimpan.'); } const ok = needExitTok(u) ? await askExitToken(u, 'Token Keluar', 'Pastikan Anda sudah menekan tombol Kirim di formulir. Masukkan <b>Token Keluar</b> dari pengawas untuk mengakhiri ujian.', 'Selesai') : await confirmBox('Pastikan Anda sudah menekan tombol Kirim di formulir. Akhiri ujian sekarang?', 'Akhiri ujian'); if (ok) finishExam('Terima kasih, ujian Anda telah dicatat selesai.'); };
 async function finishExam(msg, remote) {
   if (!X || X.ended) return; X.ended = true; stopMonitor();
+  if (X.native) { cbtStop(); if (!remote) { try { await cbtSave(true); } catch (e) { X.ended = false; toast('Jawaban belum terkirim. Periksa koneksi lalu coba lagi.', 'er'); return; } try { localStorage.removeItem(cbtLsKey()); } catch { } } }
   if (!remote) { try { await DB.saveSesi(X.u.id, S.user.id, { status: 'selesai', waktuSelesai: SERVER }); } catch (e) { console.error(e); } }
   if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch { } }
-  const f = $('#ef'); if (f) { f.removeAttribute('src'); f.removeAttribute('srcdoc'); f.style.visibility = ''; }
+  const f = $('#ef'); if (f) { if (X.native) f.innerHTML = ''; f.removeAttribute('src'); f.removeAttribute('srcdoc'); f.style.visibility = ''; }
   ov(`<h3>Ujian selesai</h3><p>${esc(msg)}</p><div class="row end"><button class="btn pri" data-act="exBack">Kembali</button></div>`, 'okb');
 }
 function stopMonitor() {
@@ -1770,9 +1828,265 @@ function stopMonitor() {
   if (h.vis) { document.removeEventListener('visibilitychange', h.vis); window.removeEventListener('blur', h.blur); document.removeEventListener('fullscreenchange', h.fs); document.removeEventListener('keydown', h.key, true); document.removeEventListener('keyup', h.keyup, true); window.removeEventListener('beforeprint', h.print); (h.evs || []).forEach(t => document.removeEventListener(t, h.blk, true)); window.removeEventListener('beforeunload', h.unl); }
   X.h = {};
 }
-function cleanupExam() { if (!X) return; X.ended = true; stopMonitor(); if (document.fullscreenElement) { try { document.exitFullscreen(); } catch { } } X = null; }
+function cleanupExam() { if (!X) return; X.ended = true; stopMonitor(); if (X.native) cbtStop(); if (document.fullscreenElement) { try { document.exitFullscreen(); } catch { } } X = null; }
 ACT.exBack = () => { cleanupExam(); go('kerjakan'); };
 
+
+
+/* ===================== UJIAN LANGSUNG DI APLIKASI (CBT) ===================== */
+const rid = n => { const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint8Array(n)); return Array.from(r, b => a[b % a.length]).join(''); };
+const NT = { pg: 'Pilihan ganda', pgk: 'Pilihan ganda kompleks', bs: 'Benar / Salah', isian: 'Isian singkat', uraian: 'Uraian', jodoh: 'Menjodohkan' };
+const isNative = u => !!u && u.mode === 'native';
+const refFrom = a => a && String(a.formUrl || '').startsWith('native:') ? String(a.formUrl).slice(7) : '';
+const LET = 'ABCDEFGHIJ';
+const hashSeed = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const shuf = (arr, r) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const nl2br = s => esc(s).replace(/\n/g, '<br>');
+const normAns = s => { let t = String(s == null ? '' : s).trim().toLowerCase().replace(/\s+/g, ' '); if (/^-?\d+,\d+$/.test(t)) t = t.replace(',', '.'); return t; };
+const isAnswered = (it, v) => v == null ? false : it.t === 'pg' ? typeof v === 'number' && v >= 0 : it.t === 'pgk' ? Array.isArray(v) && v.length > 0 : (it.t === 'bs' || it.t === 'jodoh') ? Array.isArray(v) && v.some(x => x !== -1 && x != null) : String(v).trim() !== '';
+
+/* ---------- Nilai otomatis ---------- */
+function cbtRatio(it, key, ans, kor, b) {
+  if (it.t === 'uraian') return kor === undefined ? null : Math.min(1, Math.max(0, +kor / b));
+  if (!key || ans == null) return 0; const K = key.k;
+  if (it.t === 'pg') return ans === K ? 1 : 0;
+  if (it.t === 'pgk') { const A = Array.isArray(ans) ? ans : [], c = A.filter(x => K.includes(x)).length, w = A.length - c; return K.length ? Math.max(0, (c - w) / K.length) : 0; }
+  if (it.t === 'bs' || it.t === 'jodoh') { const A = Array.isArray(ans) ? ans : []; return K.length ? K.filter((x, i) => A[i] === x).length / K.length : 0; }
+  if (it.t === 'isian') { const a = normAns(ans); return a && (K || []).some(x => normAns(x) === a) ? 1 : 0; }
+  return 0;
+}
+async function cbtLoadAdmin(ujianId) {
+  const a = await DB.getUjianAdmin(ujianId), ref = refFrom(a); if (!ref) throw new Error('Soal belum dibuat. Buka Data Ujian → Ubah → Simpan.');
+  const [pub, kunci] = await Promise.all([DB.listSoalPub(ref), DB.listSoalKunci(ref)]), meta = pub.find(x => x.meta) || { ref, order: [] };
+  const byId = {}; pub.filter(x => !x.meta).forEach(x => byId[x.itemId] = x); const K = {}; kunci.forEach(k => K[k.itemId] = k);
+  return { ref, meta, items: (meta.order || []).map(i => byId[i]).filter(Boolean), keys: K };
+}
+async function cbtHitung(ujianId) {
+  const Q = await cbtLoadAdmin(ujianId), [jaw, nil] = await Promise.all([DB.listJawaban(ujianId), DB.listNilai(ujianId)]);
+  const nm = {}; nil.forEach(n => nm[n.pesertaId] = n); const maxB = Q.items.reduce((s, i) => s + (+i.bobot || 1), 0); if (!maxB) throw new Error('Belum ada soal.');
+  const out = [];
+  for (const j of jaw) {
+    const ans = j.jawaban || {}, { id: _i, ...old } = nm[j.pesertaId] || {}, kor = old.koreksi || {}; let earned = 0, belum = 0; const detail = {};
+    for (const it of Q.items) { const b = +it.bobot || 1; let r = cbtRatio(it, Q.keys[it.itemId], ans[it.itemId], kor[it.itemId], b); if (r === null) { belum++; r = 0; } earned += b * r; detail[it.itemId] = Math.round(b * r * 100) / 100; }
+    out.push({ ...old, ujianId, pesertaId: j.pesertaId, skor: Math.round(earned / maxB * 1000) / 10, sumber: 'otomatis', detail, koreksi: kor, uraianBelum: belum, jawabFinal: !!j.final });
+  }
+  if (out.length) await DB.saveNilaiMany(out); return out.length;
+}
+ACT.cHit = async b => {
+  if (!await confirmBox('Hitung nilai otomatis dari jawaban peserta? Nilai hasil hitung sebelumnya (termasuk impor) untuk peserta yang sudah mengerjakan akan diganti.', 'Hitung')) return;
+  await busy(b, async () => { try { const n = await cbtHitung(S.nu); toast(n + ' nilai dihitung.'); loadNilai(); } catch (x) { toast('Gagal: ' + x.message, 'er'); } });
+};
+ACT.cKor = async b => { await busy(b, async () => { try {
+  const Q = await cbtLoadAdmin(S.nu), U = Q.items.filter(i => i.t === 'uraian'); if (!U.length) return toast('Ujian ini tidak memiliki soal uraian.', 'er');
+  const [jaw, nil] = await Promise.all([DB.listJawaban(S.nu), DB.listNilai(S.nu)]), nm = {}; nil.forEach(n => nm[n.pesertaId] = n);
+  const pes = Object.fromEntries((C.peserta || []).map(p => [p.id, p])), no = it => Q.items.indexOf(it) + 1;
+  const w = openModal('Koreksi Soal Uraian', `<div class="form"><label>Pilih soal uraian<select class="inp" id="kItem">${U.map(it => `<option value="${it.itemId}">No. ${no(it)} (skor maks ${+it.bobot || 1})</option>`).join('')}</select></label><div id="kBody"></div><div class="row end"><button type="button" class="btn ghost" data-close>Tutup</button><button type="button" class="btn pri" id="kSave">Simpan skor & hitung ulang</button></div></div>`, { wide: true });
+  const draw = () => { const it = U.find(x => x.itemId === $('#kItem', w).value), kk = Q.keys[it.itemId] || {}, mx = +it.bobot || 1;
+    $('#kBody', w).innerHTML = `<div class="card" style="margin:8px 0"><b>Soal:</b><div>${nl2br(it.q)}</div>${kk.rubrik ? `<div class="mu" style="margin-top:6px"><b>Pedoman:</b> ${nl2br(kk.rubrik)}</div>` : ''}</div><div class="tw"><table class="tbl"><thead><tr><th>Peserta</th><th>Jawaban</th><th style="width:110px">Skor (0–${mx})</th></tr></thead><tbody>${jaw.map(j => { const p = pes[j.pesertaId] || {}, v = nm[j.pesertaId] && nm[j.pesertaId].koreksi ? nm[j.pesertaId].koreksi[it.itemId] : ''; return `<tr><td>${esc(p.nama || j.pesertaId)}<br><small class="mu">${esc(j.pesertaId)} ${esc(p.kelas || '')}</small></td><td style="white-space:pre-wrap">${esc((j.jawaban || {})[it.itemId] || '(kosong)')}</td><td><input class="inp" type="number" min="0" max="${mx}" step="any" data-kp="${esc(j.pesertaId)}" value="${v === undefined ? '' : esc(v)}"></td></tr>`; }).join('') || '<tr><td colspan="3">Belum ada jawaban.</td></tr>'}</tbody></table></div>`; };
+  $('#kItem', w).onchange = draw; draw();
+  $('#kSave', w).onclick = async ev => { await busy(ev.target, async () => { try {
+    const it = U.find(x => x.itemId === $('#kItem', w).value), mx = +it.bobot || 1, upd = [];
+    w.querySelectorAll('[data-kp]').forEach(inp => { if (inp.value === '') return; const p = inp.dataset.kp, { id: _i, ...old } = nm[p] || {}; const kor = { ...(old.koreksi || {}), [it.itemId]: Math.min(mx, Math.max(0, parseFloat(inp.value) || 0)) }; nm[p] = { ...old, ujianId: S.nu, pesertaId: p, koreksi: kor }; upd.push(nm[p]); });
+    if (upd.length) await DB.saveNilaiMany(upd); const n = await cbtHitung(S.nu); toast('Skor uraian disimpan, ' + n + ' nilai dihitung ulang.'); loadNilai();
+  } catch (x) { toast('Gagal: ' + x.message, 'er'); } }); };
+} catch (x) { toast('Gagal: ' + x.message, 'er'); } }); };
+
+/* ---------- Penggandaan soal saat ujian diduplikat ---------- */
+async function cbtClone(oldRef, newUjianId) {
+  const nr = rid(20), [pub, kunci] = await Promise.all([DB.listSoalPub(oldRef), DB.listSoalKunci(oldRef)]);
+  for (const p of pub) { const { id, ...d } = p; await DB.saveSoalPub(p.meta ? nr : nr + '_' + p.itemId, { ...d, ref: nr, ujianId: newUjianId }); }
+  for (const k of kunci) { const { id, ...d } = k; await DB.saveSoalKunci(nr + '_' + k.itemId, { ...d, ref: nr, ujianId: newUjianId }); }
+  if (!pub.some(p => p.meta)) await DB.saveSoalPub(nr, { ref: nr, ujianId: newUjianId, meta: true, order: [], acak: false, acakOpsi: false });
+  return 'native:' + nr;
+}
+
+/* ---------- Gambar: kompres sebelum disimpan ---------- */
+async function imgCompress(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('File gambar tidak dapat dibaca.')); i.src = url; });
+    const sc = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    let q = 0.8, d = c.toDataURL('image/jpeg', q); while (d.length > 220000 && q > 0.35) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+    if (d.length > 700000) throw new Error('Gambar terlalu besar. Gunakan gambar yang lebih kecil.'); return d;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* ---------- Bank Soal (admin) ---------- */
+PAGES.soal = async () => {
+  const el = $('#page'); el.innerHTML = loading(); await loadUjian(true, true);
+  const nat = C.ujian.filter(isNative);
+  if (!nat.length) { el.innerHTML = `<div class="ph"><h2>Bank Soal</h2></div>${empty('Belum ada ujian berjenis "Soal langsung di aplikasi". Buat lewat Data Ujian → Tambah Ujian → Jenis ujian.')}`; return; }
+  if (!S.su || !nat.some(u => u.id === S.su)) S.su = nat[0].id;
+  el.innerHTML = `<div class="ph"><h2>Bank Soal</h2><div class="row wrap"><select class="inp" data-sel="pickSoal">${nat.map(u => `<option value="${u.id}" ${u.id === S.su ? 'selected' : ''}>${esc(u.judul)}</option>`).join('')}</select><button class="btn pri" data-act="sqAdd">${ic('plus', 16)}Tambah soal</button><button class="btn" data-act="sqImp">${ic('upload', 16)}Impor Excel/CSV</button><button class="btn" data-act="sqPrev">${ic('eye', 16)}Pratinjau</button></div></div><div id="sqBody">${loading()}</div>`;
+  await sqLoad();
+};
+ACT.pickSoal = t => { S.su = t.value; sqLoad(); };
+ACT.uSoal = b => { S.su = b.dataset.id; go('soal'); };
+async function sqLoad() { try { S.sq = await cbtLoadAdmin(S.su); sqDraw(); } catch (x) { const b = $('#sqBody'); if (b) b.innerHTML = `<div class="err">${esc(x.message)}</div>`; } }
+function keyText(it, k) {
+  if (!k) return '-'; const K = k.k;
+  if (it.t === 'pg') return LET[K];
+  if (it.t === 'pgk') return (K || []).map(i => LET[i]).join(', ');
+  if (it.t === 'bs') return (K || []).map(v => v ? (it.bsl || ['Benar'])[0] : (it.bsl || ['', 'Salah'])[1]).join(' / ');
+  if (it.t === 'isian') return (K || []).join(' | '); if (it.t === 'jodoh') return (it.left || []).length + ' pasangan'; return 'dinilai manual';
+}
+function sqDraw() {
+  const Q = S.sq, tot = Q.items.reduce((s, i) => s + (+i.bobot || 1), 0), cnt = {}; Q.items.forEach(i => cnt[i.t] = (cnt[i.t] || 0) + 1);
+  $('#sqBody').innerHTML = `<div class="card"><div class="row wrap gap" style="justify-content:space-between"><div><b>${Q.items.length} soal</b> <span class="mu">· total bobot ${tot} · ${Object.keys(cnt).map(t => NT[t] + ' ' + cnt[t]).join(', ') || 'belum ada soal'}</span></div><div class="row wrap gap"><label class="ck"><input type="checkbox" data-sel="sqSet" data-k="acak" ${Q.meta.acak ? 'checked' : ''}> Acak urutan soal</label><label class="ck"><input type="checkbox" data-sel="sqSet" data-k="acakOpsi" ${Q.meta.acakOpsi ? 'checked' : ''}> Acak pilihan jawaban</label><button class="btn sm" data-act="sqTpl">Unduh template impor</button></div></div></div>` +
+    (Q.items.length ? Q.items.map((it, i) => `<div class="card sq"><div class="row wrap gap" style="justify-content:space-between;align-items:flex-start"><div><b>No. ${i + 1}</b> ${badge(NT[it.t], 'blue')} <span class="mu">bobot ${+it.bobot || 1}</span>${it.img ? ' <span class="mu">· ada gambar</span>' : ''}</div><div class="row gap"><button class="ib" data-act="sqUp" data-id="${it.itemId}" title="Naikkan" ${i ? '' : 'disabled'}>&uarr;</button><button class="ib" data-act="sqDown" data-id="${it.itemId}" title="Turunkan" ${i < Q.items.length - 1 ? '' : 'disabled'}>&darr;</button><button class="ib" data-act="sqEdit" data-id="${it.itemId}" title="Ubah / sisipkan gambar">${ic('edit', 17)}</button><button class="ib" data-act="sqDup" data-id="${it.itemId}" title="Duplikat">${ic('copy', 17)}</button><button class="ib" data-act="sqDel" data-id="${it.itemId}" title="Hapus">${ic('trash', 17)}</button></div></div><div style="margin:6px 0">${nl2br(String(it.q || '').slice(0, 220))}${String(it.q || '').length > 220 ? '…' : ''}</div><small class="mu">Kunci: <b>${esc(keyText(it, Q.keys[it.itemId]))}</b></small></div>`).join('') : empty('Belum ada soal. Klik "Tambah soal" atau "Impor Excel/CSV".'));
+}
+const sqMeta = async () => { const Q = S.sq; const { id: _x, ...m } = Q.meta; await DB.saveSoalPub(Q.ref, { ...m, ref: Q.ref, ujianId: S.su, meta: true }); };
+ACT.sqSet = async t => { S.sq.meta[t.dataset.k] = t.checked; try { await sqMeta(); toast('Pengaturan disimpan.'); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
+const sqMove = async (id, d) => { const o = S.sq.meta.order, i = o.indexOf(id), j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; try { await sqMeta(); await sqLoad(); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
+ACT.sqUp = b => sqMove(b.dataset.id, -1); ACT.sqDown = b => sqMove(b.dataset.id, 1);
+ACT.sqDel = async b => { const id = b.dataset.id; if (!await confirmBox('Hapus soal ini?', 'Hapus')) return; try { const Q = S.sq; await DB.deleteSoalPub(Q.ref + '_' + id); await DB.deleteSoalKunci(Q.ref + '_' + id); Q.meta.order = Q.meta.order.filter(x => x !== id); await sqMeta(); await sqLoad(); toast('Soal dihapus.'); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
+ACT.sqDup = async b => { try { const Q = S.sq, it = Q.items.find(x => x.itemId === b.dataset.id), k = Q.keys[it.itemId], nid = rid(8), { id, ...d } = it, { id: i2, ...kd } = k || {}; await sqPut(nid, { ...d, itemId: nid }, { ...kd, itemId: nid }, it.itemId); toast('Soal diduplikat.'); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
+async function sqPut(itemId, pub, key, afterId) {
+  const Q = S.sq; await DB.saveSoalPub(Q.ref + '_' + itemId, { ...pub, ref: Q.ref, ujianId: S.su, itemId }); await DB.saveSoalKunci(Q.ref + '_' + itemId, { ...key, ref: Q.ref, ujianId: S.su, itemId });
+  if (!Q.meta.order.includes(itemId)) { const o = Q.meta.order, i = afterId ? o.indexOf(afterId) : -1; if (i >= 0) o.splice(i + 1, 0, itemId); else o.push(itemId); await sqMeta(); }
+  await sqLoad();
+}
+ACT.sqAdd = () => {
+  const w = openModal('Tambah soal', `<form id="sqt" class="form"><label>Jenis soal<select class="inp" name="t">${Object.entries(NT).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label><div class="row end"><button type="button" class="btn ghost" data-close>Batal</button><button class="btn pri">Lanjut</button></div></form>`);
+  $('#sqt', w).onsubmit = e => { e.preventDefault(); const t = new FormData(e.target).get('t'); w.remove(); sqEditor(null, t); };
+};
+ACT.sqEdit = b => { const it = S.sq.items.find(x => x.itemId === b.dataset.id); if (it) sqEditor(it, it.t); };
+function sqRow(type, o = {}) {
+  const x = '<button type="button" class="ib" data-rm title="Hapus baris">&times;</button>';
+  if (type === 'pg') return `<div class="sqr"><input type="radio" name="kk" ${o.on ? 'checked' : ''} title="Jawaban benar"><input class="inp" data-o placeholder="Teks pilihan" value="${esc(o.v || '')}">${x}</div>`;
+  if (type === 'pgk') return `<div class="sqr"><input type="checkbox" ${o.on ? 'checked' : ''} title="Jawaban benar"><input class="inp" data-o placeholder="Teks pilihan" value="${esc(o.v || '')}">${x}</div>`;
+  if (type === 'bs') return `<div class="sqr"><select class="inp" data-bk style="width:auto"><option value="1" ${o.on !== false ? 'selected' : ''}>Benar</option><option value="0" ${o.on === false ? 'selected' : ''}>Salah</option></select><input class="inp" data-o placeholder="Pernyataan" value="${esc(o.v || '')}">${x}</div>`;
+  return `<div class="sqr"><input class="inp" data-l placeholder="Kiri (pernyataan)" value="${esc(o.l || '')}"><span>&harr;</span><input class="inp" data-r placeholder="Pasangan benar (kanan)" value="${esc(o.r || '')}">${x}</div>`;
+}
+function sqEditor(it, type) {
+  const Q = S.sq, k = it ? Q.keys[it.itemId] : null; let img = it ? it.img || '' : '';
+  let rows = '';
+  if (type === 'pg' || type === 'pgk') { const n = it ? it.opts.length : 4; for (let i = 0; i < n; i++) rows += sqRow(type, { v: it ? it.opts[i] : '', on: it && k ? (type === 'pg' ? k.k === i : (k.k || []).includes(i)) : false }); }
+  if (type === 'bs') { const n = it ? it.stm.length : 3; for (let i = 0; i < n; i++) rows += sqRow('bs', { v: it ? it.stm[i] : '', on: it && k ? !!k.k[i] : true }); }
+  if (type === 'jodoh') { const n = it ? it.left.length : 3; for (let i = 0; i < n; i++) rows += sqRow('jodoh', { l: it ? it.left[i] : '', r: it && k ? it.right[k.k[i]] : '' }); }
+  const body = (type === 'pg' || type === 'pgk' || type === 'bs' || type === 'jodoh')
+    ? `<div class="fld"><span>${type === 'pg' ? 'Pilihan jawaban (pilih satu yang benar)' : type === 'pgk' ? 'Pilihan jawaban (centang semua yang benar)' : type === 'bs' ? 'Pernyataan dan kunci' : 'Pasangan (kiri ↔ kanan). Pilihan kanan diacak otomatis saat ujian.'}</span><div id="sqRows">${rows}</div><button type="button" class="btn sm" data-add>${ic('plus', 14)}Tambah baris</button></div>` + (type === 'bs' ? `<div class="row gap"><label>Label benar<input class="inp" name="lb" value="${esc(it && it.bsl ? it.bsl[0] : 'Benar')}"></label><label>Label salah<input class="inp" name="ls" value="${esc(it && it.bsl ? it.bsl[1] : 'Salah')}"></label></div>` : '')
+    : type === 'isian' ? `<label>Jawaban yang diterima (satu per baris; huruf besar/kecil diabaikan)<textarea class="inp" name="jk" rows="3">${esc(k ? (k.k || []).join('\n') : '')}</textarea></label>`
+    : `<label>Pedoman penilaian (hanya terlihat oleh guru)<textarea class="inp" name="rb" rows="3">${esc(k ? k.rubrik || '' : '')}</textarea></label>`;
+  const w = openModal((it ? 'Ubah soal — ' : 'Soal baru — ') + NT[type], `<form id="sqf" class="form"><label>Pertanyaan / stimulus<textarea class="inp" name="q" rows="4" ${img ? '' : 'required'}>${esc(it ? it.q : '')}</textarea></label>
+  <div class="fld"><span>Gambar (opsional)</span><div id="sqImg"></div><input type="file" id="sqFile" accept="image/*"></div>${body}<label>Bobot / skor maksimum<input class="inp" type="number" name="b" min="0.5" step="0.5" value="${it ? +it.bobot || 1 : 1}" required></label>
+  <div class="row end"><button type="button" class="btn ghost" data-close>Batal</button><button class="btn pri">Simpan soal</button></div></form>`, { wide: true });
+  const F = $('#sqf', w), drawImg = () => { $('#sqImg', w).innerHTML = img ? `<img src="${img}" alt="" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid #e2e8f0"><br><button type="button" class="btn sm dan" data-delimg>Hapus gambar</button>` : '<small class="mu">Belum ada gambar.</small>'; }; drawImg();
+  $('#sqFile', w).onchange = async e => { const f = e.target.files[0]; if (!f) return; try { img = await imgCompress(f); drawImg(); } catch (x) { toast(x.message, 'er'); } e.target.value = ''; };
+  w.addEventListener('click', e => { if (e.target.closest('[data-delimg]')) { img = ''; drawImg(); } if (e.target.closest('[data-add]')) { $('#sqRows', w).insertAdjacentHTML('beforeend', sqRow(type, type === 'bs' ? { on: true } : {})); } const rm = e.target.closest('[data-rm]'); if (rm) rm.closest('.sqr').remove(); });
+  F.onsubmit = async e => { e.preventDefault(); const f = new FormData(F), q = (f.get('q') || '').trim(), bobot = parseFloat(f.get('b')) || 1; let pub = { t: type, q, img, bobot, opts: [], stm: [], left: [], right: [], bsl: ['Benar', 'Salah'] }, key = { k: null, rubrik: '' };
+    try {
+      const R = [...F.querySelectorAll('.sqr')];
+      if (type === 'pg' || type === 'pgk') { const L = R.map(r => ({ v: r.querySelector('[data-o]').value.trim(), on: r.querySelector('input:not([data-o])').checked })).filter(x => x.v); if (L.length < 2) throw new Error('Isi minimal 2 pilihan jawaban.'); pub.opts = L.map(x => x.v); const on = L.map((x, i) => x.on ? i : -1).filter(i => i >= 0); if (!on.length) throw new Error('Tandai jawaban yang benar.'); if (type === 'pg' && on.length !== 1) throw new Error('Pilih satu jawaban benar.'); key.k = type === 'pg' ? on[0] : on; }
+      else if (type === 'bs') { const L = R.map(r => ({ v: r.querySelector('[data-o]').value.trim(), k: +r.querySelector('[data-bk]').value })).filter(x => x.v); if (!L.length) throw new Error('Isi minimal 1 pernyataan.'); pub.stm = L.map(x => x.v); key.k = L.map(x => x.k); pub.bsl = [(f.get('lb') || 'Benar').trim() || 'Benar', (f.get('ls') || 'Salah').trim() || 'Salah']; }
+      else if (type === 'jodoh') { const L = R.map(r => ({ l: r.querySelector('[data-l]').value.trim(), r: r.querySelector('[data-r]').value.trim() })).filter(x => x.l && x.r); if (L.length < 2) throw new Error('Isi minimal 2 pasangan lengkap.'); const sh = shuf(L.map((x, i) => i), rng(hashSeed(q + L.length + Date.now()))); pub.left = L.map(x => x.l); pub.right = sh.map(i => L[i].r); key.k = L.map((x, i) => sh.indexOf(i)); }
+      else if (type === 'isian') { const A = String(f.get('jk') || '').split('\n').map(x => x.trim()).filter(Boolean); if (!A.length) throw new Error('Isi minimal satu jawaban yang diterima.'); key.k = A; }
+      else { key.rubrik = String(f.get('rb') || '').trim(); key.k = null; }
+      if (!q && !img) throw new Error('Isi pertanyaan atau lampirkan gambar.');
+    } catch (x) { return toast(x.message, 'er'); }
+    await busy(F.querySelector('.pri'), async () => { try { await sqPut(it ? it.itemId : rid(8), pub, key); w.remove(); toast('Soal disimpan.'); } catch (x) { toast('Gagal menyimpan: ' + x.message, 'er'); } });
+  };
+}
+
+/* ---------- Impor soal Excel/CSV ---------- */
+const TPL_HEAD = ['tipe', 'soal', 'opsi_1', 'opsi_2', 'opsi_3', 'opsi_4', 'opsi_5', 'opsi_6', 'kunci', 'bobot'];
+ACT.sqTpl = () => download('template-soal.csv', [TPL_HEAD, ['pg', 'Ibu kota Indonesia adalah ...', 'Bandung', 'Jakarta', 'Surabaya', 'Medan', '', '', 'B', 1], ['pgk', 'Pilih bilangan prima.', '2', '4', '5', '9', '', '', 'A;C', 2], ['bs', 'Tentukan Benar atau Salah.', 'Air mendidih pada 100 C', 'Matahari terbit di barat', '', '', '', '', 'B;S', 2], ['isian', 'Hasil dari 6 x 7 = ...', '', '', '', '', '', '', '42', 1], ['uraian', 'Jelaskan pengertian demokrasi.', '', '', '', '', '', '', 'Pedoman: sebut pemerintahan oleh rakyat', 5], ['jodoh', 'Jodohkan negara dan ibu kotanya.', 'Jepang|Tokyo', 'Prancis|Paris', 'Mesir|Kairo', '', '', '', '', 2]].map(r => csvLine(r)).join('\n'));
+const tipeNorm = s => { const t = String(s || '').toLowerCase().replace(/[^a-z]/g, ''); return { pg: 'pg', pilihanganda: 'pg', pgk: 'pgk', pilihangandakompleks: 'pgk', kompleks: 'pgk', bs: 'bs', benarsalah: 'bs', isian: 'isian', isiansingkat: 'isian', uraian: 'uraian', essay: 'uraian', esai: 'uraian', jodoh: 'jodoh', menjodohkan: 'jodoh' }[t] || ''; };
+const bsVal = s => { const t = String(s).trim().toLowerCase(); return ['b', 'benar', 't', 'true', '1', 'ya'].includes(t) ? 1 : ['s', 'salah', 'f', 'false', '0', 'tidak'].includes(t) ? 0 : null; };
+function parseSoalRows(rows) {
+  const head = rows[0].map(x => String(x).trim().toLowerCase()), ix = re => head.findIndex(h => re.test(h));
+  const iT = ix(/^(tipe|jenis)/), iQ = ix(/^(soal|pertanyaan)/), iK = ix(/kunci|jawaban/), iB = ix(/bobot|skor|poin/);
+  if (iT < 0 || iQ < 0 || iK < 0) throw new Error('Kolom wajib: tipe, soal, kunci. Unduh template untuk contoh.');
+  let iO = head.map((h, i) => /^(opsi|pilihan)/.test(h) ? i : -1).filter(i => i >= 0); if (!iO.length) iO = head.map((h, i) => i).filter(i => i > iQ && i < iK);
+  const out = [], err = [];
+  rows.slice(1).forEach((r, n) => { const no = n + 2; try {
+    const t = tipeNorm(r[iT]), q = String(r[iQ] || '').trim(), ks = String(r[iK] == null ? '' : r[iK]).trim(), O = iO.map(i => String(r[i] == null ? '' : r[i]).trim()).filter(Boolean), bobot = iB >= 0 && parseFloat(r[iB]) > 0 ? parseFloat(r[iB]) : 1;
+    if (!t) throw new Error('tipe tidak dikenal'); if (!q) throw new Error('soal kosong');
+    const pub = { t, q, img: '', bobot, opts: [], stm: [], left: [], right: [], bsl: ['Benar', 'Salah'] }, key = { k: null, rubrik: '' };
+    const li = s => { const m = String(s).trim().toUpperCase(); return /^\d+$/.test(m) ? +m - 1 : LET.indexOf(m); };
+    if (t === 'pg') { if (O.length < 2) throw new Error('minimal 2 opsi'); const k = li(ks); if (k < 0 || k >= O.length) throw new Error('kunci tidak valid'); pub.opts = O; key.k = k; }
+    else if (t === 'pgk') { if (O.length < 2) throw new Error('minimal 2 opsi'); const K = ks.split(/[,;\s|]+/).filter(Boolean).map(li); if (!K.length || K.some(k => k < 0 || k >= O.length)) throw new Error('kunci tidak valid'); pub.opts = O; key.k = [...new Set(K)].sort(); }
+    else if (t === 'bs') { const K = ks.split(/[,;\s|]+/).filter(Boolean).map(bsVal); if (!O.length || K.length !== O.length || K.includes(null)) throw new Error('kunci B/S harus sebanyak pernyataan'); pub.stm = O; key.k = K; }
+    else if (t === 'isian') { const A = ks.split(/[;|]/).map(x => x.trim()).filter(Boolean); if (!A.length) throw new Error('kunci kosong'); key.k = A; }
+    else if (t === 'uraian') { key.rubrik = ks; }
+    else { const P = O.map(x => x.split(/\s*(?:\||=>|->|=)\s*/)).filter(p => p.length >= 2 && p[0] && p[1]); if (P.length < 2) throw new Error('minimal 2 pasangan "kiri|kanan"'); const sh = shuf(P.map((x, i) => i), rng(hashSeed(q + no))); pub.left = P.map(p => p[0]); pub.right = sh.map(i => P[i][1]); key.k = P.map((p, i) => sh.indexOf(i)); }
+    out.push({ pub, key });
+  } catch (x) { err.push('Baris ' + no + ': ' + x.message); } });
+  return { out, err };
+}
+ACT.sqImp = () => {
+  const w = openModal('Impor soal dari Excel / CSV', `<p class="mu">Kolom: <b>tipe, soal, opsi_1…opsi_6, kunci, bobot</b>. Tipe: pg, pgk, bs, isian, uraian, jodoh. Kunci pg: huruf (B); pgk: A;C; bs: B;S;B; isian: jawaban (pisah dengan ;); jodoh: tulis pasangan di kolom opsi sebagai kiri|kanan. Soal yang sudah diimpor bisa diubah dan diberi gambar. <a href="#" data-act="sqTpl">Unduh template</a>.</p><input type="file" id="sif" accept=".xlsx,.xls,.csv,.txt"><div id="sio" style="margin-top:12px"></div>`, { wide: true });
+  $('#sif', w).onchange = async e => { const f = e.target.files[0]; if (!f) return; const o = $('#sio', w); o.innerHTML = loading(); try {
+    const rows = await fileRows(f); if (rows.length < 2) throw new Error('File tidak berisi data.'); const { out, err } = parseSoalRows(rows);
+    o.innerHTML = `<b>${out.length}</b> soal siap diimpor.${err.length ? `<div class="err" style="margin-top:8px">${err.slice(0, 8).map(esc).join('<br>')}${err.length > 8 ? '<br>…' : ''}</div>` : ''}<div class="row end" style="margin-top:10px"><button class="btn pri" id="sig" ${out.length ? '' : 'disabled'}>Tambahkan ${out.length} soal</button></div>`;
+    $('#sig', w).onclick = async ev => { await busy(ev.target, async () => { try { for (const x of out) await sqPut(rid(8), x.pub, x.key); w.remove(); toast(out.length + ' soal ditambahkan.'); } catch (x) { toast('Gagal: ' + x.message, 'er'); } }); };
+  } catch (x) { o.innerHTML = `<div class="err">${esc(x.message)}</div>`; } };
+};
+ACT.sqPrev = () => { const Q = S.sq; if (!Q || !Q.items.length) return toast('Belum ada soal.', 'er'); const w = openModal('Pratinjau ujian', '<div id="pvr"></div>', { wide: true }); const c = cbtPrep(Q.meta, Q.items, 'preview'); c.onChange = () => { }; c.onFinish = () => w.remove(); c.preview = true; cbtMount($('#pvr', w), c); };
+
+/* ---------- Tampilan ujian peserta (gaya TKA) ---------- */
+function cbtPrep(meta, items, seed) {
+  const r = rng(hashSeed(seed)); let L = items.slice(); if (meta.acak) L = shuf(L, r);
+  const ord = {}; L.forEach(it => { if ((it.t === 'pg' || it.t === 'pgk')) { const idx = it.opts.map((x, i) => i); ord[it.itemId] = meta.acakOpsi ? shuf(idx, r) : idx; } });
+  return { items: L, ord, ans: {}, ragu: {}, idx: 0, fs: 17, grid: false, onChange: null, onFinish: null };
+}
+function cbtMount(root, c) {
+  root.innerHTML = '<div class="cb"></div>'; const R = root.querySelector('.cb');
+  const draw = () => {
+    const it = c.items[c.idx], v = c.ans[it.itemId], n = c.items.length, last = c.idx === n - 1;
+    const hint = { pg: 'Pilih satu jawaban yang benar.', pgk: 'Pilih satu atau lebih jawaban yang benar.', bs: 'Tentukan jawaban untuk setiap pernyataan.', isian: 'Ketik jawaban singkat Anda.', uraian: 'Tulis jawaban Anda pada kolom di bawah.', jodoh: 'Pilih pasangan yang tepat untuk setiap pernyataan.' }[it.t];
+    let a = '';
+    if (it.t === 'pg' || it.t === 'pgk') a = c.ord[it.itemId].map((oi, k) => { const on = it.t === 'pg' ? v === oi : Array.isArray(v) && v.includes(oi); return `<label class="cb-o ${on ? 'on' : ''}"><input type="${it.t === 'pg' ? 'radio' : 'checkbox'}" name="o" data-oi="${oi}" ${on ? 'checked' : ''}><span class="cb-lt">${LET[k]}</span><span>${esc(it.opts[oi])}</span></label>`; }).join('') + (it.t === 'pg' && isAnswered(it, v) ? '<button type="button" class="cb-clr" data-cb="clr">Hapus jawaban</button>' : '');
+    else if (it.t === 'bs') { const A = Array.isArray(v) ? v : [], lb = it.bsl || ['Benar', 'Salah']; a = `<table class="cb-t"><thead><tr><th>Pernyataan</th><th>${esc(lb[0])}</th><th>${esc(lb[1])}</th></tr></thead><tbody>${it.stm.map((s, i) => `<tr><td>${nl2br(s)}</td><td><input type="radio" name="s${i}" data-si="${i}" data-sv="1" ${A[i] === 1 ? 'checked' : ''}></td><td><input type="radio" name="s${i}" data-si="${i}" data-sv="0" ${A[i] === 0 ? 'checked' : ''}></td></tr>`).join('')}</tbody></table>`; }
+    else if (it.t === 'jodoh') { const A = Array.isArray(v) ? v : []; a = `<table class="cb-t"><tbody>${it.left.map((s, i) => `<tr><td>${nl2br(s)}</td><td><select data-ji="${i}"><option value="-1">— pilih —</option>${it.right.map((r, j) => `<option value="${j}" ${A[i] === j ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>`; }
+    else if (it.t === 'isian') a = `<input class="cb-in" data-txt autocomplete="off" placeholder="Jawaban Anda" value="${esc(v || '')}">`;
+    else a = `<textarea class="cb-in" data-txt rows="9" placeholder="Tulis jawaban Anda di sini">${esc(v || '')}</textarea>`;
+    R.style.setProperty('--cbfs', c.fs + 'px');
+    R.innerHTML = `<div class="cb-bar"><div><b class="cb-no">Soal nomor ${c.idx + 1}</b><div class="cb-fs">Ukuran font soal: ${[14, 17, 21].map((s, i) => `<button type="button" class="${c.fs === s ? 'on' : ''}" data-cb="fs" data-v="${s}" style="font-size:${12 + i * 3}px">A</button>`).join('')}</div></div><div class="cb-r"><span class="cb-sv" id="cbsv">${c.preview ? 'Pratinjau' : ''}</span><button type="button" class="cb-dl" data-cb="grid">Daftar Soal &#9662;</button></div></div>
+    ${c.grid ? `<div class="cb-grid">${c.items.map((x, i) => `<button type="button" data-cb="go" data-i="${i}" class="${i === c.idx ? 'cur' : ''} ${c.ragu[x.itemId] ? 'rg' : isAnswered(x, c.ans[x.itemId]) ? 'ok' : ''}">${i + 1}</button>`).join('')}<div class="cb-lg"><span class="ok"></span>Terjawab <span class="rg"></span>Ragu-ragu <span></span>Belum</div></div>` : ''}
+    <div class="cb-main"><div class="cb-q">${it.q ? `<div class="cb-qt">${nl2br(it.q)}</div>` : ''}${it.img ? `<img class="cb-img" src="${it.img}" alt="Gambar soal">` : ''}</div><div class="cb-a"><div class="cb-hint">${hint}${(+it.bobot || 1) !== 1 ? ` <span class="mu">(bobot ${+it.bobot})</span>` : ''}</div>${a}</div></div>
+    <div class="cb-foot"><button type="button" class="cb-b red" data-cb="prev" ${c.idx ? '' : 'disabled'}>&#9664; Soal sebelumnya</button><button type="button" class="cb-b yel ${c.ragu[it.itemId] ? 'on' : ''}" data-cb="rg">${c.ragu[it.itemId] ? '&#10003; Ragu-ragu' : 'Ragu-ragu'}</button><button type="button" class="cb-b blu" data-cb="${last ? 'fin' : 'next'}">${last ? 'Selesai &#10003;' : 'Soal berikutnya &#9654;'}</button></div>`;
+  };
+  const chg = () => { if (c.onChange) c.onChange(); };
+  R.addEventListener('click', e => { const b = e.target.closest('[data-cb]'); if (!b) return; const a = b.dataset.cb, it = c.items[c.idx];
+    if (a === 'fs') c.fs = +b.dataset.v; else if (a === 'grid') c.grid = !c.grid; else if (a === 'go') { c.idx = +b.dataset.i; c.grid = false; } else if (a === 'prev') c.idx = Math.max(0, c.idx - 1); else if (a === 'next') c.idx = Math.min(c.items.length - 1, c.idx + 1);
+    else if (a === 'rg') { c.ragu[it.itemId] = !c.ragu[it.itemId]; if (!c.ragu[it.itemId]) delete c.ragu[it.itemId]; chg(); } else if (a === 'clr') { delete c.ans[it.itemId]; chg(); } else if (a === 'fin') { c.onFinish && c.onFinish(); return; }
+    draw(); window.scrollTo && 0; });
+  R.addEventListener('change', e => { const t = e.target, it = c.items[c.idx]; let v = c.ans[it.itemId];
+    if (t.dataset.oi !== undefined) { const oi = +t.dataset.oi; if (it.t === 'pg') v = oi; else { const s = new Set(Array.isArray(v) ? v : []); t.checked ? s.add(oi) : s.delete(oi); v = [...s].sort((a, b) => a - b); } }
+    else if (t.dataset.si !== undefined) { const A = Array.isArray(v) ? v.slice() : it.stm.map(() => -1); A[+t.dataset.si] = +t.dataset.sv; v = A; }
+    else if (t.dataset.ji !== undefined) { const A = Array.isArray(v) ? v.slice() : it.left.map(() => -1); A[+t.dataset.ji] = +t.value; v = A; } else return;
+    c.ans[it.itemId] = v; chg(); draw(); });
+  R.addEventListener('input', e => { const t = e.target; if (t.dataset.txt === undefined) return; c.ans[c.items[c.idx].itemId] = t.value; chg(); });
+  c.redraw = draw; draw();
+}
+const cbtSummary = () => { const c = X.cbt, n = c.items.length, a = c.items.filter(i => isAnswered(i, c.ans[i.itemId])).length, r = Object.keys(c.ragu).length; return `Terjawab ${a} dari ${n} soal${r ? ', ' + r + ' ditandai ragu-ragu' : ''}${n - a ? ', ' + (n - a) + ' belum dijawab' : ''}.`; };
+const cbtLsKey = () => 'nx_ans_' + X.u.id + '_' + S.user.id;
+async function cbtLoad() {
+  const ref = X.formUrl.slice(7), meta = await DB.getSoalPub(ref);
+  if (!meta || !(meta.order || []).length) throw new Error('Soal belum tersedia. Hubungi pengawas.');
+  const items = (await Promise.all(meta.order.map(id => DB.getSoalPub(ref + '_' + id)))).filter(Boolean);
+  if (!items.length) throw new Error('Soal belum tersedia. Hubungi pengawas.');
+  const c = cbtPrep(meta, items, S.user.id + ':' + X.u.id); X.cbt = c; X.native = true;
+  let srv0 = null; try { srv0 = await DB.getJawaban(X.u.id, S.user.id); } catch { }
+  let loc = null; try { loc = JSON.parse(localStorage.getItem(cbtLsKey()) || 'null'); } catch { }
+  const cnt = o => o ? Object.keys(o.ans || o.jawaban || {}).length : -1, a = srv0 && cnt(srv0) >= cnt(loc) ? { ans: srv0.jawaban, ragu: srv0.ragu } : loc;
+  if (a) { c.ans = a.ans || {}; c.ragu = a.ragu || {}; }
+  c.onChange = () => { cbtLocal(); cbtDirty(); }; c.onFinish = () => ACT.exFinish();
+}
+function cbtLocal() { try { localStorage.setItem(cbtLsKey(), JSON.stringify({ ans: X.cbt.ans, ragu: X.cbt.ragu, t: Date.now() })); } catch { } }
+function cbtDirty() { const c = X && X.cbt; if (!c) return; const sv = $('#cbsv'); if (sv) sv.textContent = 'Menyimpan…'; clearTimeout(c.tm); c.tm = setTimeout(() => cbtSave(false), 1200); }
+async function cbtSave(final) {
+  const c = X && X.cbt; if (!c) return; clearTimeout(c.tm); cbtLocal();
+  try { await DB.saveJawaban(X.u.id, S.user.id, { ujianId: X.u.id, pesertaId: S.user.id, nama: S.user.nama || '', jawaban: c.ans, ragu: c.ragu, waktu: SERVER, final: !!final }); const sv = $('#cbsv'); if (sv) sv.textContent = 'Tersimpan ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }); }
+  catch (x) { const sv = $('#cbsv'); if (sv) sv.textContent = 'Gagal menyimpan, mencoba lagi…'; if (final) throw x; c.tm = setTimeout(() => cbtSave(false), 5000); }
+}
+async function cbtStart(f) {
+  const c = X.cbt; cbtMount(f, c); c.hb = setInterval(() => { if (X && !X.ended) cbtSave(false); }, 30000);
+}
+function cbtStop() { const c = X && X.cbt; if (c) clearInterval(c.hb); }
 
 /* ===================== JEMBATAN KE MODUL BAP ===================== */
 const BRIDGE = {

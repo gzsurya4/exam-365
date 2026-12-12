@@ -485,9 +485,9 @@ html,body{overscroll-behavior:none}
 #app.lite .bnav.on{box-shadow:none!important;background:#2AA7FF!important}
 
 #app .copyr{text-align:center;font-size:11.5px;color:#6F86A3;padding:18px 0 6px;letter-spacing:.2px}
-#app .login{flex-direction:column;gap:0}
-#app .login .lc{margin:auto auto 0}
-#app .login .copyr{margin-top:0;padding-bottom:14px}
+#app .login{flex-direction:column;gap:0;position:relative;box-sizing:border-box;padding:44px 16px}
+#app .login .lc{margin:auto}
+#app .login .copyr{position:absolute;left:0;right:0;bottom:0;margin:0;padding:0 0 14px}
 
 #app .usr{align-items:flex-start;gap:8px}
 #app .usr .uinfo{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
@@ -854,6 +854,7 @@ async function createMemoryDB() {
     saveSesiLogin: async (p, dv) => { set('sesiLogin', p, { deviceId: dv, waktu: SERVER }); return Date.now(); }, watchSesiLogin: (p, cb) => watch('sesiLogin', p, cb),
     getNilai: async (u, p) => get('nilai', u + '_' + p), listNilai: async u => list('nilai', x => x.ujianId === u),
     saveNilai: async (u, p, d) => set('nilai', u + '_' + p, d), saveNilaiMany: async a => a.forEach(x => set('nilai', x.ujianId + '_' + x.pesertaId, x)), deleteNilai: async (u, p) => del('nilai', u + '_' + p),
+    updatePelanggaran: async (id, d) => set('pelanggaran', id, d),
     addPelanggaran: async d => set('pelanggaran', 'p' + Date.now() + Math.random().toString(36).slice(2, 6), d),
     listPelanggaran: async u => list('pelanggaran', x => !u || x.ujianId === u).sort((a, b) => b.waktu - a.waktu),
     getPengaturan: async () => ({ ...CFG0, ...(T.pengaturan.umum || {}) }), savePengaturan: async d => set('pengaturan', 'umum', d)
@@ -906,6 +907,7 @@ function createFirestoreDB(fs, db) {
     watchSesiLogin: (p, cb) => watch('sesiLogin', p, cb),
     getNilai: (u, p) => one('nilai', u + '_' + p), listNilai: u => all(byU('nilai', u)), saveNilai: (u, p, d) => set('nilai', u + '_' + p, d),
     saveNilaiMany: a => bulk(a.map(x => b => b.set(ref('nilai', x.ujianId + '_' + x.pesertaId), enc(x), { merge: true }))), deleteNilai: (u, p) => del('nilai', u + '_' + p),
+    updatePelanggaran: (id, d) => set('pelanggaran', id, d),
     addPelanggaran: d => setDoc(doc(collection(db, 'pelanggaran')), enc(d)),
     listPelanggaran: async u => (await all(u ? query(collection(db, 'pelanggaran'), where('ujianId', '==', u), limit(500)) : query(collection(db, 'pelanggaran'), orderBy('waktu', 'desc'), limit(300)))).sort((a, b) => b.waktu - a.waktu),
     getPengaturan: async () => ({ ...CFG0, ...((await one('pengaturan', 'umum')) || {}) }), savePengaturan: d => set('pengaturan', 'umum', d),
@@ -950,7 +952,7 @@ const MENU_ADMIN = [
   { k: 'dash', t: 'Dashboard', s: 'Beranda', i: 'home', mob: 1, pri: 1 },
   { h: 'Data Master' },
   { k: 'm_mapel', t: 'Mapel', s: 'Master', i: 'book', mob: 1 }, { k: 'm_ruang', t: 'Ruang', i: 'door' }, { k: 'm_kelas', t: 'Kelas', i: 'layers' },
-  { k: 'm_siswa', t: 'Daftar Peserta', i: 'users' }, { k: 'm_pengawas', t: 'Pengawas', i: 'shield' },
+  { k: 'm_siswa', t: 'Daftar Peserta', i: 'users' }, { k: 'm_pengawas', t: 'Data Guru', i: 'shield' },
   { h: 'Ujian' },
   { k: 'ujian', t: 'Data Ujian', s: 'Ujian', i: 'calendar', mob: 1, pri: 1 }, { k: 'pantau', t: 'Pantauan Ujian', s: 'Pantau', i: 'activity', mob: 1, pri: 1 },
   { k: 'soal', t: 'Bank Soal', s: 'Soal', i: 'book' }, { k: 'nilai', t: 'Rekap Nilai', s: 'Nilai', i: 'award', mob: 1, pri: 1 }, { k: 'arsip', t: 'Arsip Ujian', s: 'Arsip', i: 'archive' }, { k: 'log', t: 'Log Pelanggaran', s: 'Log', i: 'alert', mob: 1 },
@@ -1119,7 +1121,7 @@ ACT.pImp = () => {
 };
 
 /* ===================== ADMIN: DATA MASTER ===================== */
-const MTABS = [['mapel', 'Mapel'], ['ruang', 'Ruang'], ['kelas', 'Kelas'], ['siswa', 'Daftar Peserta'], ['pengawas', 'Pengawas']];
+const MTABS = [['mapel', 'Mapel'], ['ruang', 'Ruang'], ['kelas', 'Kelas'], ['siswa', 'Daftar Peserta'], ['pengawas', 'Data Guru']];
 async function renderMaster(tab) {
   $('#page').innerHTML = `<div class="ph"><h2>Data Master</h2></div><div class="seg mtabs">${MTABS.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-act="nav" data-k="m_${k}">${n}</button>`).join('')}</div><div id="mcont">${loading()}</div>`;
   const c = $('#mcont');
@@ -1239,15 +1241,16 @@ PAGES.ujian = async () => {
   S.jmap = {}; jd.forEach(j => { (S.jmap[j.ujianId] = S.jmap[j.ujianId] || []).push(j); });
   S.ruangFull = rg.sort((a, b) => a.nama.localeCompare(b.nama, 'id', { numeric: true })); S.mapelList = mp.map(m => m.nama).sort();
   S.tk = {}; for (const u of uj) { const a = S.adm[u.id]; if (a.seed && a.rot) S.tk[u.id] = { rot: a.rot * 60000, mulai: u.mulai, selesai: u.selesai, tokens: await Promise.all(slotsOf(u, a.rot * 60000).map(sl => tokenAt(a.seed, sl.i))) }; }
-  S.draw = drawUjian; drawUjian(true);
+  S.pg = 1; S.draw = drawUjian; drawUjian(true);
 };
 function drawUjian(full) {
   const el = $('#page'), uj = C.ujian || [], now = Date.now(), t0 = dStr(now);
-  if (S.uMode === undefined || S.uMode === 'arsip') S.uMode = 'akan'; if (!S.uTg) S.uTg = t0; S.uTk = S.uTk || ''; S.uTp = S.uTp || ''; S.uq = S.uq || '';
+  if (S.uMode === undefined || S.uMode === 'arsip') S.uMode = 'akan'; if (!S.uTg) S.uTg = t0; S.uTk = S.uTk || ''; S.uTp = S.uTp || ''; S.uq = S.uq || ''; S.uMp = S.uMp || '';
   const inTk = u => !S.uTk || !u.tingkat || u.tingkat === 'SEMUA' || u.tingkat === S.uTk;
   const inTp = u => !S.uTp || (S.uTp === '-' ? !u.tipe : u.tipe === S.uTp);
   const q = S.uq.toLowerCase(), inQ = u => !q || (u.judul || '').toLowerCase().includes(q) || (u.mapel || '').toLowerCase().includes(q);
-  const base = uj.filter(u => !u.arsip && inTk(u) && inTp(u) && inQ(u));
+  const base = uj.filter(u => !u.arsip && inTk(u) && inTp(u) && inQ(u) && (!S.uMp || u.mapel === S.uMp));
+  const mapelSet = [...new Set(uj.filter(u => !u.arsip).map(u => u.mapel).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
   const modeF = { hari: u => dStr(u.mulai) === S.uTg, akan: u => u.selesai >= now, selesai: u => u.selesai < now, semua: () => true };
   const cnt = k => base.filter(modeF[k]).length;
   let L = base.filter(modeF[S.uMode]).sort((x, y) => S.uMode === 'selesai' ? y.mulai - x.mulai : x.mulai - y.mulai);
@@ -1259,13 +1262,14 @@ function drawUjian(full) {
   let body;
   if (!L.length) body = empty(S.uMode === 'selesai' ? 'Tidak ada ujian selesai yang belum diarsipkan.' : 'Tidak ada ujian pada filter ini.');
   else {
-    body = `<div class="grid g2">${L.map(card).join('')}</div>`;
+    const pgL = paginate(L), gr = []; pgL.forEach(u => { const k = u.draft ? 'Draf' : new Date(u.mulai).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); const last = gr[gr.length - 1]; if (last && last.k === k) last.a.push(u); else gr.push({ k, a: [u] }); });
+    body = gr.map(g => `<div class="arsh"><h3>${esc(g.k)}</h3><span class="badge gray">${g.a.length}</span></div><div class="grid g2">${g.a.map(card).join('')}</div>`).join('');
   }
   const filt = `<div class="card ufilt"><div class="seg">${modes.map(([k, n]) => `<button class="${S.uMode === k ? 'on' : ''}" data-act="uMode" data-m="${k}">${n} <small>${cnt(k)}</small></button>`).join('')}</div>
-  <div class="row wrap gap" style="margin-top:10px">${S.uMode === 'hari' ? `<input class="inp" type="date" data-inp="uTg" value="${S.uTg}" style="max-width:170px">` : ''}<select class="inp" data-inp="uTk" style="max-width:170px"><option value="">Semua tingkat</option>${['X', 'XI', 'XII'].map(t => `<option value="${t}" ${S.uTk === t ? 'selected' : ''}>Kelas ${t}</option>`).join('')}</select><select class="inp" data-inp="uTp" style="max-width:260px"><option value="">Semua tipe ujian</option>${tipeSet.map(t => `<option value="${esc(t)}" ${S.uTp === t ? 'selected' : ''}>${esc(t)}${TIPE[t] ? ' — ' + esc(TIPE[t].replace(/ \(.*/, '')) : ''}</option>`).join('')}<option value="-" ${S.uTp === '-' ? 'selected' : ''}>Tanpa tipe</option></select><div class="sr">${ic('search', 16)}<input class="inp" id="uq" placeholder="Cari judul atau mapel" data-inp="uq" value="${esc(S.uq)}"></div></div></div>`;
-  if (full || !$('#ulist')) el.innerHTML = `<div class="ph"><h2>Data Ujian</h2><div class="row wrap gap">${readDraft() ? `<button class="btn" data-act="uAdd">${ic('edit', 16)}Lanjutkan draf${readDraft().v.j ? ': ' + esc(readDraft().v.j.slice(0, 24)) : ''}</button>` : ''}<button class="btn pri" data-act="uAdd">${ic('plus', 16)}Tambah Ujian</button></div></div><p class="mu" style="margin:-6px 0 14px">Satu data ujian sekaligus membuat jadwal ruang untuk pengawas dan BAP. Ujian yang sudah selesai bisa dipindahkan ke menu Arsip Ujian dengan tombol Arsipkan.</p><div id="ufilt"></div><div id="ulist"></div>`;
+  <div class="row wrap gap" style="margin-top:10px">${S.uMode === 'hari' ? `<input class="inp" type="date" data-inp="uTg" value="${S.uTg}" style="max-width:170px">` : ''}<select class="inp" data-inp="uTk" style="max-width:170px"><option value="">Semua tingkat</option>${['X', 'XI', 'XII'].map(t => `<option value="${t}" ${S.uTk === t ? 'selected' : ''}>Kelas ${t}</option>`).join('')}</select><select class="inp" data-inp="uMp" style="max-width:220px"><option value="">Semua mapel</option>${mapelSet.map(m => `<option value="${esc(m)}" ${S.uMp === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select><select class="inp" data-inp="uTp" style="max-width:260px"><option value="">Semua tipe ujian</option>${tipeSet.map(t => `<option value="${esc(t)}" ${S.uTp === t ? 'selected' : ''}>${esc(t)}${TIPE[t] ? ' — ' + esc(TIPE[t].replace(/ \(.*/, '')) : ''}</option>`).join('')}<option value="-" ${S.uTp === '-' ? 'selected' : ''}>Tanpa tipe</option></select><div class="sr">${ic('search', 16)}<input class="inp" id="uq" placeholder="Cari judul atau mapel" data-inp="uq" value="${esc(S.uq)}"></div></div></div>`;
+  if (full || !$('#ulist')) el.innerHTML = `<div class="ph"><h2>Data Ujian</h2><div class="row wrap gap">${readDraft() ? `<button class="btn" data-act="uAdd">${ic('edit', 16)}Lanjutkan draf${readDraft().v.j ? ': ' + esc(readDraft().v.j.slice(0, 24)) : ''}</button>` : ''}<button class="btn pri" data-act="uAdd">${ic('plus', 16)}Tambah Ujian</button></div></div><p class="mu" style="margin:-6px 0 14px">Satu data ujian sekaligus membuat jadwal ruang untuk pengawas dan BAP. Ujian yang sudah selesai bisa dipindahkan ke menu Arsip Ujian dengan tombol Arsipkan.</p><div id="ufilt"></div><div id="ulist"></div><div id="pgn" class="pgn"></div>`;
   const keep = document.activeElement && document.activeElement.id === 'uq';
-  $('#ufilt').innerHTML = filt; $('#ulist').innerHTML = body;
+  $('#ufilt').innerHTML = filt; $('#ulist').innerHTML = body; if (!L.length) { const pg = $('#pgn'); if (pg) pg.innerHTML = ''; } else if (full) paginate(L);
   if (keep) { const i = $('#uq'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
   startTokTick();
 }
@@ -1301,7 +1305,7 @@ function drawArsip(full) {
   $('#afilt').innerHTML = filt; $('#alist').innerHTML = body;
   if (keep) { const i = $('#aq'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
 }
-ACT.uMode = b => { S.uMode = b.dataset.m; drawUjian(); };
+ACT.uMode = b => { S.uMode = b.dataset.m; S.pg = 1; drawUjian(); };
 ACT.uNilai = b => { S.nu = b.dataset.id; go('nilai'); };
 ACT.uArsipCsv = () => {
   const L = (C.ujian || []).filter(u => u.arsip).sort((x, y) => y.mulai - x.mulai);
@@ -1454,7 +1458,9 @@ ACT.pTokHide = b => { const e = $('#tk_' + b.dataset.id); e.removeAttribute('dat
 
 /* ===================== ADMIN: PANTAUAN ===================== */
 const pesertaFor = id => { const u = C.ujian.find(x => x.id === id); return !u || !u.tingkat || u.tingkat === 'SEMUA' ? C.peserta : C.peserta.filter(p => tingkatOf(p.kelas) === u.tingkat); };
-const ujSelect = (sel, act) => `<select class="inp" data-sel="${act}">${C.ujian.map(u => `<option value="${u.id}" ${u.id === sel ? 'selected' : ''}>${esc(u.judul)}</option>`).join('')}</select>`;
+const BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const ujSelect = (sel, act) => { const g = {}; C.ujian.forEach(u => { const d = new Date(u.mulai), k = BLN[d.getMonth()] + ' ' + d.getFullYear(); (g[k] = g[k] || []).push(u); });
+  return `<select class="inp" data-sel="${act}" style="max-width:360px">${Object.entries(g).map(([k, a]) => `<optgroup label="${k}">${a.map(u => `<option value="${u.id}" ${u.id === sel ? 'selected' : ''}>${esc(u.judul)} · ${esc(u.tingkat === 'SEMUA' || !u.tingkat ? 'Semua' : 'Kls ' + u.tingkat)} · ${dStr(u.mulai).slice(8)}/${dStr(u.mulai).slice(5, 7)}</option>`).join('')}</optgroup>`).join('')}</select>`; };
 async function pantauLive() {
   const el = $('#ptc'); el.innerHTML = loading(); await Promise.all([loadPeserta(), loadUjian()]);
   if (!C.ujian.length) { el.innerHTML = `<div class="ph"><h2>Pantauan Ujian</h2></div>${empty('Belum ada ujian.')}`; return; }
@@ -1480,9 +1486,9 @@ function drawPantau() {
     const acts = (st === 'terkunci' ? `<button class="btn sm" data-act="pnUnlock" data-p="${esc(p.id)}">${ic('unlock', 13)}Buka kunci</button>` : '') + (st === 'berlangsung' ? `<button class="btn sm" data-act="pnDone" data-p="${esc(p.id)}">Selesaikan</button>` : '') + (x ? `<button class="btn sm dan" data-act="pnReset" data-p="${esc(p.id)}">Reset</button>` : '');
     return `<tr>${nTd(i)}<td>${esc(p.id)}</td><td>${esc(p.nama)}</td><td>${esc(p.kelas)}</td><td>${badge(st === 'terkunci' && x && x.keluar ? 'Keluar sendiri (terkunci)' : b[0], b[1])}</td><td>${x ? (x.pelanggaran || 0) : '-'}</td><td>${x ? fmtDT(x.waktuMulai) : '-'}</td><td>${x && x.waktuSelesai ? fmtDT(x.waktuSelesai) : '-'}</td><td style="white-space:nowrap">${acts}</td></tr>`; }).join('') : `<tr><td colspan="9">${empty('Tidak ada data.')}</td></tr>`;
 }
-ACT.pnUnlock = async b => { const p = b.dataset.p; try { await DB.saveSesi(S.pu, p, { status: 'berlangsung', pelanggaran: 0, keluar: false, penaltiSampai: 0 }); S.sm[p] = { ...S.sm[p], status: 'berlangsung', pelanggaran: 0, keluar: false, penaltiSampai: 0 }; drawPantau(); toast('Kunci dibuka.'); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
+ACT.pnUnlock = async b => { const p = b.dataset.p; try { await DB.saveSesi(S.pu, p, { status: 'berlangsung', pelanggaran: 0, keluar: false, penaltiSampai: 0 }); S.sm[p] = { ...S.sm[p], status: 'berlangsung', pelanggaran: 0, keluar: false, penaltiSampai: 0 }; markTindak(S.pu, p, 'buka'); drawPantau(); toast('Kunci dibuka.'); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
 ACT.pnDone = async b => { const p = b.dataset.p; if (!await confirmBox('Tandai peserta ini selesai mengerjakan?')) return; try { await DB.saveSesi(S.pu, p, { status: 'selesai', waktuSelesai: SERVER }); S.sm[p] = { ...S.sm[p], status: 'selesai', waktuSelesai: Date.now() }; drawPantau(); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
-ACT.pnReset = async b => { const p = b.dataset.p; if (!await confirmBox('Reset sesi peserta ini? Peserta dapat memulai ujian dari awal dengan waktu baru.', 'Reset')) return; try { await DB.deleteSesi(S.pu, p); delete S.sm[p]; drawPantau(); toast('Sesi direset.'); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
+ACT.pnReset = async b => { const p = b.dataset.p; if (!await confirmBox('Reset sesi peserta ini? Peserta dapat memulai ujian dari awal dengan waktu baru.', 'Reset')) return; try { await DB.deleteSesi(S.pu, p); delete S.sm[p]; markTindak(S.pu, p, 'reset'); drawPantau(); toast('Sesi direset.'); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
 ACT.pnExp = () => { const u = C.ujian.find(x => x.id === S.pu); download(`pantauan-${idFrom(u?.judul || 'ujian')}.csv`, csvLine(['nis', 'nama', 'kelas', 'status', 'pelanggaran', 'mulai', 'selesai']) + '\n' + pesertaFor(S.pu).map(p => { const x = S.sm[p.id]; return csvLine([p.id, p.nama, p.kelas, SSB[stOf(x)][0], x ? x.pelanggaran || 0 : '', x ? fmtDT(x.waktuMulai) : '', x && x.waktuSelesai ? fmtDT(x.waktuSelesai) : '']); }).join('\n')); };
 
 /* ===================== ADMIN: REKAP NILAI ===================== */
@@ -1917,26 +1923,43 @@ async function imgCompress(file) {
 /* ---------- Bank Soal (admin) ---------- */
 PAGES.soal = async () => {
   const el = $('#page'); el.innerHTML = loading(); await loadUjian(true, true);
-  const nat = C.ujian.filter(isNative);
-  if (!nat.length) { el.innerHTML = `<div class="ph"><h2>Bank Soal</h2></div>${empty('Belum ada ujian berjenis "Soal langsung di aplikasi". Buat lewat Data Ujian → Tambah Ujian → Jenis ujian.')}`; return; }
-  if (!S.su || !nat.some(u => u.id === S.su)) S.su = nat[0].id;
-  el.innerHTML = `<div class="ph"><h2>Bank Soal</h2><div class="row wrap"><select class="inp" data-sel="pickSoal">${nat.map(u => `<option value="${u.id}" ${u.id === S.su ? 'selected' : ''}>${esc(u.judul)}</option>`).join('')}</select><button class="btn pri" data-act="sqAdd">${ic('plus', 16)}Tambah soal</button><button class="btn" data-act="sqImp">${ic('upload', 16)}Impor Excel/CSV</button><button class="btn" data-act="sqPrev">${ic('eye', 16)}Pratinjau</button></div></div><div id="sqBody">${loading()}</div>`;
-  await sqLoad();
+  S.sNat = C.ujian.filter(isNative).sort((x, y) => y.mulai - x.mulai);
+  if (!S.sNat.length) { el.innerHTML = `<div class="ph"><h2>Bank Soal</h2></div>${empty('Belum ada ujian berjenis "Soal langsung di aplikasi". Buat lewat Data Ujian → Tambah Ujian → Jenis ujian.')}`; return; }
+  S.sfq = S.sfq || ''; S.sfk = S.sfk || ''; S.sfm = S.sfm || ''; S.sjt = S.sjt || ''; S.ssq = S.ssq || '';
+  const mapel = [...new Set(S.sNat.map(u => u.mapel).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+  el.innerHTML = `<div class="ph"><h2>Bank Soal</h2><div class="row wrap"><button class="btn pri" data-act="sqAdd">${ic('plus', 16)}Tambah soal</button><button class="btn" data-act="sqImp">${ic('upload', 16)}Impor Word / Excel / CSV</button><button class="btn" data-act="sqPrev">${ic('eye', 16)}Pratinjau</button></div></div>
+  <div class="card ufilt"><div class="row wrap gap"><div class="sr">${ic('search', 16)}<input class="inp" id="sfq" placeholder="Cari ujian (judul / mapel)" data-inp="sfq" value="${esc(S.sfq)}"></div><select class="inp" data-inp="sfk" style="max-width:150px"><option value="">Semua tingkat</option>${['X', 'XI', 'XII'].map(t => `<option value="${t}" ${S.sfk === t ? 'selected' : ''}>Kelas ${t}</option>`).join('')}</select><select class="inp" data-inp="sfm" style="max-width:210px"><option value="">Semua mapel</option>${mapel.map(m => `<option value="${esc(m)}" ${S.sfm === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></div>
+  <div class="row wrap gap" style="margin-top:10px"><select class="inp" id="sqPick" data-sel="pickSoal" style="flex:1;min-width:220px"></select><span class="mu" id="sqCnt"></span></div></div>
+  <div id="sqBody">${loading()}</div>`;
+  S.sq = null; S.draw = sqDraw; sqDraw();
 };
-ACT.pickSoal = t => { S.su = t.value; sqLoad(); };
-ACT.uSoal = b => { S.su = b.dataset.id; go('soal'); };
-async function sqLoad() { try { S.sq = await cbtLoadAdmin(S.su); await ensureMath(S.sq.items); sqDraw(); } catch (x) { const b = $('#sqBody'); if (b) b.innerHTML = `<div class="err">${esc(x.message)}</div>`; } }
+function sqPickList() { const q = (S.sfq || '').toLowerCase(); return (S.sNat || []).filter(u => (!S.sfk || u.tingkat === S.sfk || u.tingkat === 'SEMUA') && (!S.sfm || u.mapel === S.sfm) && (!q || (u.judul || '').toLowerCase().includes(q) || (u.mapel || '').toLowerCase().includes(q))); }
+ACT.pickSoal = t => { S.su = t.value; S.sq = null; S.pg = 1; S.sjt = ''; S.ssq = ''; sqDraw(); };
+ACT.uSoal = b => { S.su = b.dataset.id; S.sfq = ''; S.sfk = ''; S.sfm = ''; S.sq = null; go('soal'); };
+async function sqLoad() { try { S.sq = await cbtLoadAdmin(S.su); S.sq.u = S.su; await ensureMath(S.sq.items); sqDraw(); } catch (x) { const b = $('#sqBody'); if (b) b.innerHTML = `<div class="err">${esc(x.message)}</div>`; } }
+const sqFiltered = () => { const Q = S.sq, q = (S.ssq || '').toLowerCase(); return Q.items.filter(it => (!S.sjt || it.t === S.sjt) && (!q || mathTexts(it).some(o => String(o || '').toLowerCase().includes(q)))); };
+function sqDraw() {
+  const L = sqPickList(), pk = $('#sqPick'); if (!pk) return;
+  if (L.length && !L.some(u => u.id === S.su)) { S.su = L[0].id; S.sq = null; }
+  pk.innerHTML = L.map(u => `<option value="${u.id}" ${u.id === S.su ? 'selected' : ''}>${esc(u.judul)} · ${esc(u.mapel || '-')} · ${u.tingkat === 'SEMUA' || !u.tingkat ? 'Semua tingkat' : 'Kelas ' + u.tingkat} · ${dStr(u.mulai)}</option>`).join('');
+  $('#sqCnt').textContent = L.length + ' dari ' + S.sNat.length + ' ujian';
+  const body = $('#sqBody'); if (!L.length) { body.innerHTML = empty('Tidak ada ujian pada filter ini.'); return; }
+  if (!S.sq || S.sq.u !== S.su) { body.innerHTML = loading(); return sqLoad(); }
+  const Q = S.sq, tot = Q.items.reduce((s, i) => s + (+i.bobot || 1), 0), cnt = {}; Q.items.forEach(i => cnt[i.t] = (cnt[i.t] || 0) + 1);
+  if (!$('#sqList')) body.innerHTML = `<div id="sqSum"></div><div class="card ufilt" style="margin-top:10px"><div class="row wrap gap"><div class="sr">${ic('search', 16)}<input class="inp" id="ssq" placeholder="Cari isi soal" data-inp="ssq" value="${esc(S.ssq)}"></div><select class="inp" data-inp="sjt" style="max-width:200px"><option value="">Semua jenis soal</option>${Object.entries(NT).map(([k, v]) => `<option value="${k}" ${S.sjt === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div><div id="sqList" style="margin-top:10px"></div><div id="pgn" class="pgn"></div>`;
+  $('#sqSum').innerHTML = `<div class="card"><div class="row wrap gap" style="justify-content:space-between"><div><b>${Q.items.length} soal</b> <span class="mu">· total bobot ${tot} · ${Object.keys(cnt).map(t => NT[t] + ' ' + cnt[t]).join(', ') || 'belum ada soal'}</span></div><div class="row wrap gap"><label class="ck"><input type="checkbox" data-sel="sqSet" data-k="acak" ${Q.meta.acak ? 'checked' : ''}> Acak urutan soal</label><label class="ck"><input type="checkbox" data-sel="sqSet" data-k="acakOpsi" ${Q.meta.acakOpsi ? 'checked' : ''}> Acak pilihan jawaban</label></div></div></div>`;
+  const F = sqFiltered(), act = !!(S.sjt || S.ssq), pgL = paginate(F), keep = document.activeElement && document.activeElement.id === 'ssq';
+  $('#sqList').innerHTML = pgL.length ? pgL.map(it => { const i = Q.items.indexOf(it); return `<div class="card sq"><div class="row wrap gap" style="justify-content:space-between;align-items:flex-start"><div><b>No. ${i + 1}</b> ${badge(NT[it.t], 'blue')} <span class="mu">bobot ${+it.bobot || 1}</span>${it.img ? ' <span class="mu">· ada gambar</span>' : ''}</div><div class="row gap">${act ? '' : `<button class="ib" data-act="sqUp" data-id="${it.itemId}" title="Naikkan" ${i ? '' : 'disabled'}>&uarr;</button><button class="ib" data-act="sqDown" data-id="${it.itemId}" title="Turunkan" ${i < Q.items.length - 1 ? '' : 'disabled'}>&darr;</button>`}<button class="ib" data-act="sqEdit" data-id="${it.itemId}" title="Ubah / sisipkan gambar">${ic('edit', 17)}</button><button class="ib" data-act="sqDup" data-id="${it.itemId}" title="Duplikat">${ic('copy', 17)}</button><button class="ib" data-act="sqDel" data-id="${it.itemId}" title="Hapus">${ic('trash', 17)}</button></div></div><div style="margin:6px 0">${/\$/.test(it.q || '') ? mt(it.q) : nl2br(String(it.q || '').slice(0, 220)) + (String(it.q || '').length > 220 ? '…' : '')}</div><small class="mu">Kunci: <b>${esc(keyText(it, Q.keys[it.itemId]))}</b></small></div>`; }).join('') : empty(Q.items.length ? 'Tidak ada soal pada filter ini.' : 'Belum ada soal. Klik "Tambah soal" atau "Impor Word / Excel / CSV".');
+  if (!F.length) { const pg = $('#pgn'); if (pg) pg.innerHTML = ''; }
+  if (act) $('#sqList').insertAdjacentHTML('afterbegin', '<div class="mu" style="margin-bottom:8px">Filter aktif: tombol urutan (↑ ↓) disembunyikan.</div>');
+  if (keep) { const e = $('#ssq'); if (e) { e.focus(); e.setSelectionRange(e.value.length, e.value.length); } }
+}
 function keyText(it, k) {
   if (!k) return '-'; const K = k.k;
   if (it.t === 'pg') return LET[K];
   if (it.t === 'pgk') return (K || []).map(i => LET[i]).join(', ');
   if (it.t === 'bs') return (K || []).map(v => v ? (it.bsl || ['Benar'])[0] : (it.bsl || ['', 'Salah'])[1]).join(' / ');
   if (it.t === 'isian') return (K || []).join(' | '); if (it.t === 'jodoh') return (it.left || []).length + ' pasangan'; return 'dinilai manual';
-}
-function sqDraw() {
-  const Q = S.sq, tot = Q.items.reduce((s, i) => s + (+i.bobot || 1), 0), cnt = {}; Q.items.forEach(i => cnt[i.t] = (cnt[i.t] || 0) + 1);
-  $('#sqBody').innerHTML = `<div class="card"><div class="row wrap gap" style="justify-content:space-between"><div><b>${Q.items.length} soal</b> <span class="mu">· total bobot ${tot} · ${Object.keys(cnt).map(t => NT[t] + ' ' + cnt[t]).join(', ') || 'belum ada soal'}</span></div><div class="row wrap gap"><label class="ck"><input type="checkbox" data-sel="sqSet" data-k="acak" ${Q.meta.acak ? 'checked' : ''}> Acak urutan soal</label><label class="ck"><input type="checkbox" data-sel="sqSet" data-k="acakOpsi" ${Q.meta.acakOpsi ? 'checked' : ''}> Acak pilihan jawaban</label><button class="btn sm" data-act="sqTpl">Unduh template impor</button></div></div></div>` +
-    (Q.items.length ? Q.items.map((it, i) => `<div class="card sq"><div class="row wrap gap" style="justify-content:space-between;align-items:flex-start"><div><b>No. ${i + 1}</b> ${badge(NT[it.t], 'blue')} <span class="mu">bobot ${+it.bobot || 1}</span>${it.img ? ' <span class="mu">· ada gambar</span>' : ''}</div><div class="row gap"><button class="ib" data-act="sqUp" data-id="${it.itemId}" title="Naikkan" ${i ? '' : 'disabled'}>&uarr;</button><button class="ib" data-act="sqDown" data-id="${it.itemId}" title="Turunkan" ${i < Q.items.length - 1 ? '' : 'disabled'}>&darr;</button><button class="ib" data-act="sqEdit" data-id="${it.itemId}" title="Ubah / sisipkan gambar">${ic('edit', 17)}</button><button class="ib" data-act="sqDup" data-id="${it.itemId}" title="Duplikat">${ic('copy', 17)}</button><button class="ib" data-act="sqDel" data-id="${it.itemId}" title="Hapus">${ic('trash', 17)}</button></div></div><div style="margin:6px 0">${/\$/.test(it.q || '') ? mt(it.q) : nl2br(String(it.q || '').slice(0, 220)) + (String(it.q || '').length > 220 ? '…' : '')}</div><small class="mu">Kunci: <b>${esc(keyText(it, Q.keys[it.itemId]))}</b></small></div>`).join('') : empty('Belum ada soal. Klik "Tambah soal" atau "Impor Excel/CSV".'));
 }
 const sqMeta = async () => { const Q = S.sq; const { id: _x, ...m } = Q.meta; await DB.saveSoalPub(Q.ref, { ...m, ref: Q.ref, ujianId: S.su, meta: true }); };
 ACT.sqSet = async t => { S.sq.meta[t.dataset.k] = t.checked; try { await sqMeta(); toast('Pengaturan disimpan.'); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
@@ -1994,6 +2017,31 @@ function sqEditor(it, type) {
 
 /* ---------- Impor soal Excel/CSV ---------- */
 const TPL_HEAD = ['tipe', 'soal', 'opsi_1', 'opsi_2', 'opsi_3', 'opsi_4', 'opsi_5', 'opsi_6', 'kunci', 'bobot'];
+ACT.sqTplDoc = async b => { await busy(b, async () => { try {
+  const JZ = await (loadJSZip().then(() => window.JSZip)), W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"';
+  const X = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), run = (t, o = '') => `<w:r>${o ? `<w:rPr>${o}</w:rPr>` : ''}<w:t xml:space="preserve">${X(t)}</w:t></w:r>`;
+  const P = (t, o = '') => `<w:p>${run(t, o)}</w:p>`, H = t => P(t, '<w:b/><w:sz w:val="26"/>'), N = t => P(t, '<w:i/><w:color w:val="555555"/>'), mr = t => `<m:r><m:t>${X(t)}</m:t></m:r>`;
+  const frac = `<m:oMath><m:f><m:num>${mr('a+1')}</m:num><m:den>${mr('b')}</m:den></m:f></m:oMath>`, sup = `<m:oMath><m:sSup><m:e>${mr('x')}</m:e><m:sup>${mr('2')}</m:sup></m:sSup></m:oMath>`, rad = `<m:oMath><m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>${mr('5')}</m:e></m:rad></m:oMath>`;
+  const PE = (a, eq, c) => `<w:p>${run(a)}${eq}${run(c)}</w:p>`;
+  const body = [H('TEMPLATE SOAL — Nerin Exam365'),
+    N('Petunjuk: hapus contoh soal di bawah, lalu tulis soal Anda dengan pola yang sama. Setiap soal diawali nomor (1. 2. 3.), pilihan jawaban diawali huruf (A. B. C. D.), dan diakhiri baris Kunci.'),
+    N('Equation: gunakan Insert > Equation bawaan Word, rumus ikut terbaca. Gambar PNG/JPG yang ditempel pada soal juga ikut diimpor.'),
+    N('Baris opsional: "Bobot: 2" (skor soal) dan "Tipe: bs / isian / uraian / jodoh". Tanpa Tipe, aplikasi menebak: ada pilihan = pilihan ganda (kunci lebih dari satu huruf = kompleks); tanpa pilihan dengan kunci = isian singkat; tanpa pilihan dan tanpa kunci = uraian.'),
+    P(''),
+    H('Contoh 1 — Pilihan ganda'), PE('1. Hasil dari ', frac, ' untuk a = 3 dan b = 2 adalah ...'), P('A. 1'), P('B. 2'), P('C. 3'), P('D. 4'), P('Kunci: B'), P('Bobot: 1'), P(''),
+    H('Contoh 2 — Pilihan ganda kompleks (jawaban benar lebih dari satu)'), P('2. Pilih bilangan prima berikut (jawaban lebih dari satu).'), P('A. 2'), P('B. 4'), P('C. 5'), P('D. 9'), P('Kunci: A, C'), P('Bobot: 2'), P(''),
+    H('Contoh 3 — Benar / Salah (tabel pernyataan)'), P('3. Tentukan Benar atau Salah setiap pernyataan berikut.'), P('Tipe: bs'), P('A. Air mendidih pada suhu 100 derajat Celsius di permukaan laut.'), P('B. Matahari terbit dari arah barat.'), PE('C. Nilai ', sup, ' untuk x = 3 adalah 9.'), P('Kunci: B; S; B'), P('Bobot: 3'), P(''),
+    H('Contoh 4 — Isian singkat'), P('4. Hasil dari 6 x 7 = ...'), P('Kunci: 42'), P(''),
+    H('Contoh 5 — Uraian'), P('5. Jelaskan pengertian demokrasi dan berikan satu contoh penerapannya.'), P('Pedoman: pemerintahan dari, oleh, dan untuk rakyat; contoh: pemilu.'), P('Bobot: 5'), P(''),
+    H('Contoh 6 — Menjodohkan (tulis pasangan: kiri | kanan)'), P('6. Jodohkan negara dengan ibu kotanya.'), P('Tipe: jodoh'), P('A. Jepang | Tokyo'), P('B. Prancis | Paris'), P('C. Mesir | Kairo'), P('Bobot: 3'), P(''),
+    H('Contoh 7 — Soal dengan akar'), PE('7. Nilai dari ', rad, ' dikuadratkan adalah ...'), P('A. 5'), P('B. 10'), P('C. 25'), P('D. 50'), P('Kunci: A')].join('');
+  const z = new JZ();
+  z.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+  z.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  z.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+  const blob = await z.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'template-soal.docx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+} catch (x) { toast('Gagal membuat template: ' + x.message, 'er'); } }); };
 ACT.sqTpl = () => download('template-soal.csv', [TPL_HEAD, ['pg', 'Ibu kota Indonesia adalah ...', 'Bandung', 'Jakarta', 'Surabaya', 'Medan', '', '', 'B', 1], ['pgk', 'Pilih bilangan prima.', '2', '4', '5', '9', '', '', 'A;C', 2], ['bs', 'Tentukan Benar atau Salah.', 'Air mendidih pada 100 C', 'Matahari terbit di barat', '', '', '', '', 'B;S', 2], ['isian', 'Hasil dari 6 x 7 = ...', '', '', '', '', '', '', '42', 1], ['uraian', 'Jelaskan pengertian demokrasi.', '', '', '', '', '', '', 'Pedoman: sebut pemerintahan oleh rakyat', 5], ['jodoh', 'Jodohkan negara dan ibu kotanya.', 'Jepang|Tokyo', 'Prancis|Paris', 'Mesir|Kairo', '', '', '', '', 2]].map(r => csvLine(r)).join('\n'));
 const tipeNorm = s => { const t = String(s || '').toLowerCase().replace(/[^a-z]/g, ''); return { pg: 'pg', pilihanganda: 'pg', pgk: 'pgk', pilihangandakompleks: 'pgk', kompleks: 'pgk', bs: 'bs', benarsalah: 'bs', isian: 'isian', isiansingkat: 'isian', uraian: 'uraian', essay: 'uraian', esai: 'uraian', jodoh: 'jodoh', menjodohkan: 'jodoh' }[t] || ''; };
 const bsVal = s => { const t = String(s).trim().toLowerCase(); return ['b', 'benar', 't', 'true', '1', 'ya'].includes(t) ? 1 : ['s', 'salah', 'f', 'false', '0', 'tidak'].includes(t) ? 0 : null; };
@@ -2019,7 +2067,7 @@ function parseSoalRows(rows, lbl = 'Baris ', off = 2) {
   return { out, err };
 }
 ACT.sqImp = () => {
-  const w = openModal('Impor soal dari Word / Excel / CSV', `<div class="note info" style="margin:0 0 10px"><b>File Word (.docx):</b> soal bernomor (1. 2. 3.), pilihan A. B. C. D., lalu baris <b>Kunci: B</b> (pilihan ganda kompleks: <b>Kunci: A, C</b>). Rumus dari <b>Equation Word</b> dan gambar otomatis ikut terbaca. Opsional: baris <b>Tipe:</b> (bs, isian, uraian, jodoh) dan <b>Bobot:</b>. Tanpa pilihan &amp; tanpa kunci = uraian; tanpa pilihan dengan kunci = isian singkat. Rumus manual: tulis <b>$\\frac{a}{b}$</b> (LaTeX) di antara tanda $.</div><p class="mu">Untuk Excel/CSV, kolom: <b>tipe, soal, opsi_1…opsi_6, kunci, bobot</b>. Tipe: pg, pgk, bs, isian, uraian, jodoh. Kunci pg: huruf (B); pgk: A;C; bs: B;S;B; isian: jawaban (pisah dengan ;); jodoh: tulis pasangan di kolom opsi sebagai kiri|kanan. Soal yang sudah diimpor bisa diubah dan diberi gambar. <a href="#" data-act="sqTpl">Unduh template</a>.</p><input type="file" id="sif" accept=".docx,.xlsx,.xls,.csv,.txt"><div id="sio" style="margin-top:12px"></div>`, { wide: true });
+  const w = openModal('Impor soal dari Word / Excel / CSV', `<div class="row wrap gap" style="margin-bottom:10px"><button class="btn pri" data-act="sqTplDoc">${ic('download', 15)}Unduh template Word (.docx)</button><button class="btn" data-act="sqTpl">${ic('download', 15)}Template Excel/CSV</button></div><div class="note info" style="margin:0 0 10px"><b>File Word (.docx):</b> soal bernomor (1. 2. 3.), pilihan A. B. C. D., lalu baris <b>Kunci: B</b> (pilihan ganda kompleks: <b>Kunci: A, C</b>). Rumus dari <b>Equation Word</b> dan gambar otomatis ikut terbaca. Opsional: baris <b>Tipe:</b> (bs, isian, uraian, jodoh) dan <b>Bobot:</b>. Tanpa pilihan &amp; tanpa kunci = uraian; tanpa pilihan dengan kunci = isian singkat. Rumus manual: tulis <b>$\\frac{a}{b}$</b> (LaTeX) di antara tanda $.</div><p class="mu">Untuk Excel/CSV, kolom: <b>tipe, soal, opsi_1…opsi_6, kunci, bobot</b>. Tipe: pg, pgk, bs, isian, uraian, jodoh. Kunci pg: huruf (B); pgk: A;C; bs: B;S;B; isian: jawaban (pisah dengan ;); jodoh: tulis pasangan di kolom opsi sebagai kiri|kanan. Soal yang sudah diimpor bisa diubah dan diberi gambar. <a href="#" data-act="sqTpl">Unduh template</a>.</p><input type="file" id="sif" accept=".docx,.xlsx,.xls,.csv,.txt"><div id="sio" style="margin-top:12px"></div>`, { wide: true });
   $('#sif', w).onchange = async e => { const f = e.target.files[0]; if (!f) return; const o = $('#sio', w); o.innerHTML = loading(); try {
     let out, err, info = '', imgData = null;
     if (/\.docx$/i.test(f.name)) { const d = await docxToRows(f); ({ out, err } = parseSoalRows(d.rows, 'Soal ke-', 1)); imgData = d.imgData; out.forEach(x => { x.pub.img = imgData[x.idx] || ''; }); info = ` ${d.nMath} rumus terdeteksi, ${out.filter(x => x.pub.img).length} gambar.` + d.warn.map(x => `<div class="err" style="margin-top:6px">${esc(x)}</div>`).join(''); }
@@ -2187,7 +2235,7 @@ async function docxToRows(file) {
     else if (/^\d+\s*[.)]\s+/.test(t)) { kind = 'q'; t = t.replace(/^\d+\s*[.)]\s+/, ''); } else if (/^[A-Ja-j]\s*[.)]\s+/.test(t)) { kind = 'opt'; t = t.replace(/^[A-Ja-j]\s*[.)]\s+/, ''); }
     if (kind === 'q') { cur = { q: t, opts: [], key: undefined, tipe: '', bobot: '', imgs: [...imgs] }; items.push(cur); continue; }
     if (!cur) continue;
-    if (kind === 'meta') { const w = m[1].toLowerCase(), v = m[2].trim(); if (w === 'tipe' || w === 'jenis') cur.tipe = tipeNorm(v); else if (w === 'bobot' || w === 'skor') cur.bobot = v; else cur.key = v; continue; }
+    if (kind === 'meta') { const w = m[1].toLowerCase(), v = m[2].trim(); if (w === 'tipe' || w === 'jenis') cur.tipe = tipeNorm(v); else if (w === 'bobot' || w === 'skor') cur.bobot = v; else { cur.key = v; if (w === 'pedoman') cur.ped = true; } continue; }
     if (cur.key !== undefined) continue;
     if (kind === 'opt') { cur.opts.push(t); continue; }
     if (cur.opts.length) cur.opts[cur.opts.length - 1] += ' ' + t; else { cur.q += (cur.q && t ? '\n' : '') + t; cur.imgs.push(...imgs); }
@@ -2195,7 +2243,7 @@ async function docxToRows(file) {
   if (!items.length) throw new Error('Tidak ada soal terdeteksi. Pastikan soal bernomor (1. 2. 3.), pilihan A. B. C. D., dan ada baris "Kunci: B".');
   const mx = Math.max(4, ...items.map(i => i.opts.length)), head = ['tipe', 'soal', ...Array.from({ length: mx }, (_, i) => 'opsi_' + (i + 1)), 'kunci', 'bobot'];
   const rows = [head]; items.forEach(it => { let key = it.key == null ? '' : it.key, tipe = it.tipe;
-    if (!tipe) tipe = it.opts.length ? (/^[A-Ja-j]+$/.test(key.replace(/[\s,;|.]/g, '')) && key.replace(/[\s,;|.]/g, '').length > 1 ? 'pgk' : 'pg') : (key ? 'isian' : 'uraian');
+    if (!tipe) tipe = it.opts.length ? (/^[A-Ja-j]+$/.test(key.replace(/[\s,;|.]/g, '')) && key.replace(/[\s,;|.]/g, '').length > 1 ? 'pgk' : 'pg') : (key && !it.ped ? 'isian' : 'uraian');
     if (tipe === 'pgk' && /^[A-Ja-j]+$/.test(key.replace(/[\s,;|.]/g, ''))) key = key.replace(/[\s,;|.]/g, '').toUpperCase().split('').join(';'); else if (tipe === 'pg') key = (key.match(/[A-Ja-j]/) || [''])[0];
     rows.push([tipe, it.q, ...Array.from({ length: mx }, (_, i) => it.opts[i] || ''), key, it.bobot]); });
   const imgData = []; let skip = 0;
@@ -2432,43 +2480,46 @@ PAGES.log = async () => {
   const mapel = [...new Set(C.ujian.map(u => u.mapel).filter(Boolean))].sort(), kelas = [...new Set(C.peserta.map(p => p.kelas).filter(Boolean))].sort();
   const op = (a, sel, f = x => x) => a.map(x => `<option value="${esc(x)}" ${x === sel ? 'selected' : ''}>${esc(f(x))}</option>`).join('');
   el.innerHTML = `<div class="ph"><h2>Log Pelanggaran</h2><div class="row wrap"><button class="btn" data-act="lgRef">${ic('refresh', 16)}Segarkan</button><button class="btn" data-act="lgUnlockAll">${ic('unlock', 16)}Buka kunci semua</button><button class="btn dan" data-act="lgResetAll">${ic('refresh', 16)}Reset semua</button><button class="btn" data-act="lgExp">${ic('download', 16)}CSV</button><button class="btn pri" data-act="lgPdf">${ic('download', 16)}PDF Laporan</button></div></div>
-  <div class="card"><div class="row wrap gap"><select class="inp" data-sel="pickLog"><option value="">Semua ujian</option>${C.ujian.map(u => `<option value="${u.id}" ${u.id === S.lu ? 'selected' : ''}>${esc(u.judul)}</option>`).join('')}</select><select class="inp" data-sel="pickLogM"><option value="">Semua mapel</option>${op(mapel, S.lm)}</select><select class="inp" data-sel="pickLogT"><option value="">Semua angkatan</option>${op(['X', 'XI', 'XII'], S.lt, t => 'Kelas ' + t)}</select><select class="inp" data-sel="pickLogK"><option value="">Semua rombel</option>${op(kelas, S.lk)}</select><div class="sr">${ic('search', 16)}<input class="inp" placeholder="Cari NIS atau nama" data-inp="q"></div></div>
-  <p class="mu" style="margin:8px 0 0;font-size:12.5px"><b>Buka kunci</b> memulihkan peserta yang terkunci dan menghapus hitungan pelanggarannya. <b>Reset</b> menghapus sesi sehingga peserta dapat mengulang dari awal. Tombol &ldquo;semua&rdquo; berlaku untuk peserta pada hasil filter saat ini (sesi yang sudah selesai dilewati). Tanpa filter ujian atau mapel, hanya 300 log terbaru yang dimuat (hemat kuota). Pilih ujian atau mapel untuk laporan lengkap.</p><div class="kp" id="lgsum" style="margin:12px 0 0"></div><div class="tw"><table class="tbl"><thead><tr><th class="no">No</th><th>Waktu</th><th>NIS</th><th>Nama</th><th>Kelas</th><th>Ujian</th><th>Jenis</th><th>Ke</th><th>Aksi</th></tr></thead><tbody id="tb"></tbody></table></div><div id="pgn" class="pgn"></div></div>`;
+  <div class="card"><div class="row wrap gap"><select class="inp" data-sel="pickLog"><option value="">Semua ujian</option>${C.ujian.map(u => `<option value="${u.id}" ${u.id === S.lu ? 'selected' : ''}>${esc(u.judul)}</option>`).join('')}</select><select class="inp" data-sel="pickLogM"><option value="">Semua mapel</option>${op(mapel, S.lm)}</select><select class="inp" data-sel="pickLogT"><option value="">Semua angkatan</option>${op(['X', 'XI', 'XII'], S.lt, t => 'Kelas ' + t)}</select><select class="inp" data-sel="pickLogK"><option value="">Semua rombel</option>${op(kelas, S.lk)}</select><select class="inp" data-sel="pickLogD"><option value="">Semua status</option><option value="belum" ${S.ltd === 'belum' ? 'selected' : ''}>Belum ditindak</option><option value="sudah" ${S.ltd === 'sudah' ? 'selected' : ''}>Sudah direset / dibuka kunci</option></select><div class="sr">${ic('search', 16)}<input class="inp" placeholder="Cari NIS atau nama" data-inp="q"></div></div>
+  <p class="mu" style="margin:8px 0 0;font-size:12.5px"><b>Kolom Status</b>: <i>Belum ditindak</i> = belum direset/dibuka kuncinya; <i>Sudah direset</i> / <i>Kunci dibuka</i> = sudah ditangani (lengkap dengan waktunya, tombol dinonaktifkan). Jika peserta melanggar lagi, pelanggaran baru muncul sebagai <i>Belum ditindak</i>. <b>Buka kunci</b> memulihkan peserta yang terkunci dan menghapus hitungan pelanggarannya. <b>Reset</b> menghapus sesi sehingga peserta dapat mengulang dari awal. Tombol &ldquo;semua&rdquo; berlaku untuk peserta pada hasil filter saat ini (sesi yang sudah selesai dilewati). Tanpa filter ujian atau mapel, hanya 300 log terbaru yang dimuat (hemat kuota). Pilih ujian atau mapel untuk laporan lengkap.</p><div class="kp" id="lgsum" style="margin:12px 0 0"></div><div class="tw"><table class="tbl"><thead><tr><th class="no">No</th><th>Waktu</th><th>NIS</th><th>Nama</th><th>Kelas</th><th>Ujian</th><th>Jenis</th><th>Ke</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="tb"></tbody></table></div><div id="pgn" class="pgn"></div></div>`;
   S.draw = drawLog; await loadLog();
 };
 ACT.pickLog = t => { S.lu = t.value; if (t.value) S.lm = ''; S.pg = 1; PAGES.log(); };
 ACT.pickLogM = t => { S.lm = t.value; if (t.value) S.lu = ''; S.pg = 1; PAGES.log(); };
 ACT.pickLogT = t => { S.lt = t.value; S.pg = 1; drawLog(); };
 ACT.pickLogK = t => { S.lk = t.value; S.pg = 1; drawLog(); };
+ACT.pickLogD = t => { S.ltd = t.value; S.pg = 1; drawLog(); };
 ACT.lgRef = b => busy(b, loadLog);
 async function loadLog() { try { const ids = S.lu ? [S.lu] : S.lm ? C.ujian.filter(u => u.mapel === S.lm).map(u => u.id) : [null]; const parts = await mapPool(ids, 3, id => DB.listPelanggaran(id)); S.lg = parts.flat().sort((a, b) => b.waktu - a.waktu); drawLog(); } catch (x) { toast('Gagal memuat log: ' + x.message, 'er'); } }
 const ujName = id => (C.ujian.find(u => u.id === id) || {}).judul || id;
-const logFilt = () => { const q = (S.q || '').toLowerCase(); return (S.lg || []).filter(l => (!S.lt || tingkatOf(l.kelas) === S.lt) && (!S.lk || l.kelas === S.lk) && (!q || (l.pesertaId || '').includes(q) || (l.nama || '').toLowerCase().includes(q))); };
+const tindakLbl = l => l.tindak === 'reset' ? 'Sudah direset' : l.tindak === 'buka' ? 'Kunci dibuka' : 'Belum ditindak';
+const logFilt = () => { const q = (S.q || '').toLowerCase(); return (S.lg || []).filter(l => (!S.ltd || (S.ltd === 'belum' ? !l.tindak : !!l.tindak)) && (!S.lt || tingkatOf(l.kelas) === S.lt) && (!S.lk || l.kelas === S.lk) && (!q || (l.pesertaId || '').includes(q) || (l.nama || '').toLowerCase().includes(q))); };
 function drawLog() {
   const F = logFilt(), s = paginate(F), uniq = new Set(F.map(l => l.pesertaId)).size;
-  const sm = $('#lgsum'); if (sm) sm.innerHTML = `<div><b>${F.length}</b>Pelanggaran</div><div><b>${uniq}</b>Peserta terkait</div><div><b>${new Set(F.map(l => l.ujianId)).size}</b>Ujian</div>`;
-  $('#tb').innerHTML = s.length ? s.map((l, i) => `<tr>${nTd(i)}<td>${fmtDT(l.waktu)}</td><td>${esc(l.pesertaId)}</td><td>${esc(l.nama)}</td><td>${esc(l.kelas)}</td><td>${esc(ujName(l.ujianId))}</td><td>${esc(l.jenis)}</td><td>${badge(l.ke, l.ke >= 3 ? 'red' : 'amber')}</td><td style="white-space:nowrap"><button class="btn sm" data-act="lgUnlock" data-u="${esc(l.ujianId)}" data-p="${esc(l.pesertaId)}">${ic('unlock', 13)}Buka kunci</button><button class="btn sm dan" data-act="lgReset" data-u="${esc(l.ujianId)}" data-p="${esc(l.pesertaId)}">Reset</button></td></tr>`).join('') : `<tr><td colspan="9">${empty('Belum ada pelanggaran tercatat.')}</td></tr>`;
+  const sm = $('#lgsum'); if (sm) sm.innerHTML = `<div><b>${F.length}</b>Pelanggaran</div><div><b>${uniq}</b>Peserta terkait</div><div><b>${new Set(F.map(l => l.ujianId)).size}</b>Ujian</div><div><b>${new Set(F.filter(l => !l.tindak).map(l => l.ujianId + '|' + l.pesertaId)).size}</b>Peserta belum ditindak</div>`;
+  $('#tb').innerHTML = s.length ? s.map((l, i) => `<tr${l.tindak ? ' style="opacity:.72"' : ''}>${nTd(i)}<td>${fmtDT(l.waktu)}</td><td>${esc(l.pesertaId)}</td><td>${esc(l.nama)}</td><td>${esc(l.kelas)}</td><td>${esc(ujName(l.ujianId))}</td><td>${esc(l.jenis)}</td><td>${badge(l.ke, l.ke >= 3 ? 'red' : 'amber')}</td><td>${l.tindak ? `${badge((l.tindak === 'reset' ? '\u2713 ' : '\u2713 ') + tindakLbl(l), l.tindak === 'reset' ? 'green' : 'blue')}${l.tindakAt ? `<br><small class="mu">${fmtDT(l.tindakAt)}</small>` : ''}` : badge('Belum ditindak', 'amber')}</td><td style="white-space:nowrap"><button class="btn sm" data-act="lgUnlock" data-u="${esc(l.ujianId)}" data-p="${esc(l.pesertaId)}" ${l.tindak ? 'disabled' : ''}>${ic('unlock', 13)}Buka kunci</button><button class="btn sm dan" data-act="lgReset" data-u="${esc(l.ujianId)}" data-p="${esc(l.pesertaId)}" ${l.tindak ? 'disabled' : ''}>Reset</button></td></tr>`).join('') : `<tr><td colspan="10">${empty('Belum ada pelanggaran tercatat.')}</td></tr>`;
 }
 
-const lgPairs = () => { const m = new Map(); logFilt().forEach(l => m.set(l.ujianId + '|' + l.pesertaId, [l.ujianId, l.pesertaId])); return [...m.values()]; };
-async function lgDoUnlock(u, p) { const x = await DB.getSesi(u, p); if (!x || x.status !== 'terkunci') return false; await DB.saveSesi(u, p, { status: 'berlangsung', pelanggaran: 0, keluar: false, penaltiSampai: 0 }); return true; }
-async function lgDoReset(u, p) { const x = await DB.getSesi(u, p); if (!x || x.status === 'selesai') return false; await DB.deleteSesi(u, p); return true; }
-ACT.lgUnlock = async b => { try { toast(await lgDoUnlock(b.dataset.u, b.dataset.p) ? 'Kunci dibuka.' : 'Peserta ini tidak sedang terkunci.'); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
-ACT.lgReset = async b => { if (!await confirmBox('Reset sesi peserta ini? Peserta dapat memulai ujian dari awal dengan waktu baru.', 'Reset')) return; try { toast(await lgDoReset(b.dataset.u, b.dataset.p) ? 'Sesi direset.' : 'Tidak ada sesi aktif yang dapat direset (belum mulai atau sudah selesai).'); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
+const lgPairs = () => { const m = new Map(); logFilt().filter(l => !l.tindak).forEach(l => m.set(l.ujianId + '|' + l.pesertaId, [l.ujianId, l.pesertaId])); return [...m.values()]; };
+async function markTindak(u, p, tipe, noTime) { try { const L = (await DB.listPelanggaran(u)).filter(l => l.pesertaId === p && !l.tindak); for (const l of L) { await DB.updatePelanggaran(l.id, { tindak: tipe, tindakAt: noTime ? 0 : SERVER }); const x = (S.lg || []).find(y => y.id === l.id); if (x) { x.tindak = tipe; x.tindakAt = noTime ? 0 : Date.now(); } } } catch (e) { console.error(e); } }
+async function lgDoUnlock(u, p) { const x = await DB.getSesi(u, p); if (!x || x.status !== 'terkunci') return false; await DB.saveSesi(u, p, { status: 'berlangsung', pelanggaran: 0, keluar: false, penaltiSampai: 0 }); await markTindak(u, p, 'buka'); return true; }
+async function lgDoReset(u, p) { const x = await DB.getSesi(u, p); if (!x) { await markTindak(u, p, 'reset', true); return false; } if (x.status === 'selesai') return false; await DB.deleteSesi(u, p); await markTindak(u, p, 'reset'); return true; }
+ACT.lgUnlock = async b => { try { toast(await lgDoUnlock(b.dataset.u, b.dataset.p) ? 'Kunci dibuka.' : 'Peserta ini tidak sedang terkunci.'); drawLog(); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
+ACT.lgReset = async b => { if (!await confirmBox('Reset sesi peserta ini? Peserta dapat memulai ujian dari awal dengan waktu baru.', 'Reset')) return; try { toast(await lgDoReset(b.dataset.u, b.dataset.p) ? 'Sesi direset.' : 'Tidak ada sesi aktif yang dapat direset (sudah direset sebelumnya, atau sudah selesai).'); drawLog(); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
 const lgBulk = async (b, judul, ket, tombol, fn, hasil) => {
   const P = lgPairs(); if (!P.length) return toast('Tidak ada peserta pada filter ini.', 'er');
   if (!await confirmBox(`${judul} untuk ${P.length} peserta (sesuai filter saat ini)? ${ket}`, tombol)) return;
-  await busy(b, async () => { let ok = 0, err = 0; await mapPool(P, 5, async ([u, p]) => { try { if (await fn(u, p)) ok++; } catch (x) { err++; } }); toast(`${hasil}: ${ok} peserta, dilewati ${P.length - ok - err}${err ? ', gagal ' + err : ''}.`, err ? 'er' : undefined); });
+  await busy(b, async () => { let ok = 0, err = 0; await mapPool(P, 5, async ([u, p]) => { try { if (await fn(u, p)) ok++; } catch (x) { err++; } }); toast(`${hasil}: ${ok} peserta, dilewati ${P.length - ok - err}${err ? ', gagal ' + err : ''}.`, err ? 'er' : undefined); drawLog(); });
 };
 ACT.lgUnlockAll = b => lgBulk(b, 'Buka kunci', 'Hanya peserta yang berstatus terkunci yang dibuka.', 'Buka kunci', lgDoUnlock, 'Kunci dibuka');
 ACT.lgResetAll = b => lgBulk(b, 'Reset sesi', 'Peserta yang sedang mengerjakan atau terkunci dapat mengulang dari awal. Sesi yang sudah selesai tidak diubah. Tindakan ini tidak dapat dibatalkan.', 'Reset semua', lgDoReset, 'Sesi direset');
-ACT.lgExp = () => download('log-pelanggaran.csv', csvLine(['waktu', 'nis', 'nama', 'kelas', 'ujian', 'jenis', 'ke']) + '\n' + logFilt().map(l => csvLine([fmtDT(l.waktu), l.pesertaId, l.nama, l.kelas, ujName(l.ujianId), l.jenis, l.ke])).join('\n'));
+ACT.lgExp = () => download('log-pelanggaran.csv', csvLine(['waktu', 'nis', 'nama', 'kelas', 'ujian', 'jenis', 'ke', 'status', 'waktu_tindakan']) + '\n' + logFilt().map(l => csvLine([fmtDT(l.waktu), l.pesertaId, l.nama, l.kelas, ujName(l.ujianId), l.jenis, l.ke, tindakLbl(l), l.tindakAt ? fmtDT(l.tindakAt) : ''])).join('\n'));
 ACT.lgPdf = b => busy(b, async () => {
   try {
     const F = logFilt(); if (!F.length) { toast('Tidak ada data untuk dicetak.', 'er'); return; }
     const doc = await newPdf(); let y = pdfKop(doc);
     y = pdfTitle(doc, y, 'LAPORAN PELANGGARAN UJIAN', [['Ujian', S.lu ? ujName(S.lu) : 'Semua ujian'], ['Mata pelajaran', S.lm || 'Semua mapel'], ['Angkatan', S.lt ? 'Kelas ' + S.lt : 'Semua angkatan'], ['Rombel', S.lk || 'Semua rombel'], ['Jumlah', `${F.length} pelanggaran oleh ${new Set(F.map(l => l.pesertaId)).size} peserta`]]);
-    y = pdfTable(doc, { startY: y, head: [['No', 'Waktu', 'NIS', 'Nama', 'Kelas', 'Ujian', 'Jenis', 'Ke']], body: F.map((l, i) => [i + 1, fmtDT(l.waktu), l.pesertaId, l.nama, l.kelas || '', ujName(l.ujianId), l.jenis, l.ke]), styles: { font: 'times', fontSize: 8.5, lineColor: [0, 0, 0], lineWidth: 0.2, textColor: 0, cellPadding: 1.3 }, columnStyles: { 0: { halign: 'center', cellWidth: 9 }, 7: { halign: 'center', cellWidth: 8 } } }) + 7;
+    y = pdfTable(doc, { startY: y, head: [['No', 'Waktu', 'NIS', 'Nama', 'Kelas', 'Ujian', 'Jenis', 'Ke', 'Status']], body: F.map((l, i) => [i + 1, fmtDT(l.waktu), l.pesertaId, l.nama, l.kelas || '', ujName(l.ujianId), l.jenis, l.ke, tindakLbl(l)]), styles: { font: 'times', fontSize: 8.5, lineColor: [0, 0, 0], lineWidth: 0.2, textColor: 0, cellPadding: 1.3 }, columnStyles: { 0: { halign: 'center', cellWidth: 9 }, 7: { halign: 'center', cellWidth: 8 } } }) + 7;
     const by = f => { const m = {}; F.forEach(l => { const k = f(l) || '-'; const r = m[k] = m[k] || { n: 0, p: new Set() }; r.n++; r.p.add(l.pesertaId); }); return Object.entries(m).sort((a, b) => b[1].n - a[1].n); };
     const sub = (t, h, rows) => { const H = doc.internal.pageSize.getHeight(); if (y + 28 > H - 20) { doc.addPage(); y = 20; } doc.setFont('times', 'bold'); doc.setFontSize(11); doc.text(t, MG, y); y = pdfTable(doc, { startY: y + 2, head: [h], body: rows, tableWidth: 110 }) + 7; };
     sub('Rekap per rombel', ['Rombel', 'Pelanggaran', 'Peserta'], by(l => l.kelas).map(([k, r]) => [k, r.n, r.p.size]));
@@ -3040,7 +3091,7 @@ const M = {
     read: f => ({ nis: f.nis.trim(), nama: f.nama.trim(), kelas: f.kelas })
   },
   pengawas: {
-    lbl: 'Pengawas', title: r => r.nama,
+    lbl: 'Guru', title: r => r.nama,
     sub: r => (r.nip ? 'NIP ' + r.nip : 'Tanpa NIP') + (r.username ? ' · @' + r.username : ' · belum ada akun') + (r.aktif === false ? ' · nonaktif' : '') + ((r.mapelDiampu || []).length ? ' · Mapel: ' + r.mapelDiampu.join(', ') : ''),
     form: (r, edit) => fld('Nama lengkap (beserta gelar)', 'nama', r.nama, { req: 1 }) + fld('NIP (opsional)', 'nip', r.nip) +
       fld('Username login (huruf kecil, angka, titik, strip)', 'username', r.username || '', { req: 1, attr: 'autocapitalize="none"' }) +
@@ -3052,7 +3103,7 @@ const M = {
 const IMPORTABLE = ['pengawas', 'ruang'];
 
 VIEWS.master = () => {
-  const tabs = [['mapel', 'Mapel'], ['ruang', 'Ruang'], ['kelas', 'Kelas'], ['siswa', 'Peserta'], ['pengawas', 'Pengawas']];
+  const tabs = [['mapel', 'Mapel'], ['ruang', 'Ruang'], ['kelas', 'Kelas'], ['siswa', 'Peserta'], ['pengawas', 'Data Guru']];
   const t = S.ui.mtab;
   return `<div class="toolbar"><div class="search">${ic('search', 18)}<input data-f="msearch" placeholder="Cari ${M[t].lbl.toLowerCase()}..." value="${esc(S.ui.msearch)}"></div>
     ${t === 'siswa' ? `<select data-ch="mkelas" aria-label="Filter kelas"><option value="">Semua kelas</option>${S.data.kelas.map(k => `<option ${S.ui.mkelas === k.nama ? 'selected' : ''}>${esc(k.nama)}</option>`).join('')}</select>` : ''}
@@ -3084,7 +3135,7 @@ async function savePengawas(f, fd, rec, edit, id) {
   const nama = f.nama.trim(), nip = (f.nip || '').replace(/\s+/g, '');
   const username = String(f.username || '').trim().toLowerCase(), oldU = edit && rec.username && rec.username !== username ? rec.username : '';
   if (!USER_RE.test(username)) throw new Error('Username 3–60 karakter: huruf kecil, angka, titik, garis bawah, atau strip.');
-  if (S.data.pengawas.some(p => p.nama.toLowerCase() === nama.toLowerCase() && p.id !== id)) throw new Error('Nama pengawas sudah ada.');
+  if (S.data.pengawas.some(p => p.nama.toLowerCase() === nama.toLowerCase() && p.id !== id)) throw new Error('Nama guru sudah ada.');
   const acc = await DB.get('akunPengawas', username);
   if (acc && acc.pengawasId !== id) throw new Error('Username sudah dipakai pengawas lain.');
   const old = oldU ? await DB.get('akunPengawas', oldU) : null;
@@ -3113,7 +3164,7 @@ function openMaster(type, id) {
       else {
         const data = await c.read(f, fd, rec, edit);
         if (type === 'kelas' && S.data.kelas.some(k => k.nama.toLowerCase() === data.nama.toLowerCase())) throw new Error('Nama kelas sudah ada.');
-        if (type === 'pengawas' && S.data.pengawas.some(p => p.nama.toLowerCase() === data.nama.toLowerCase() && p.id !== id)) throw new Error('Nama pengawas sudah ada.');
+        if (type === 'pengawas' && S.data.pengawas.some(p => p.nama.toLowerCase() === data.nama.toLowerCase() && p.id !== id)) throw new Error('Nama guru sudah ada.');
         if (type === 'siswa') { await ensureSiswa(); if (S.data.siswa.some(s => s.nis === data.nis && s.id !== id)) throw new Error('NIS sudah terdaftar.'); }
         let nid = id;
         if (edit) await DB.update(type, id, data); else nid = await DB.add(type, data);
@@ -3224,7 +3275,7 @@ async function importRuang(text) {
 }
 const IMP = {
   siswa: { title: 'Impor Data Peserta', fn: importSiswa, help: 'Satu siswa per baris dengan format <b>NIS;Nama;Kelas</b> (pemisah titik koma, koma, atau tab). Kelas baru dibuat otomatis, dan NIS yang sudah ada diperbarui. Impor ini <b>sekaligus membuat akun peserta ujian online</b> (password acak untuk siswa baru; file kartu login diunduh otomatis).', ph: '1001;Ahmad Fauzi;X-1\n1002;Siti Rahma;X-2' },
-  pengawas: { title: 'Impor Data Pengawas', fn: importPengawas, help: 'Satu pengawas per baris dengan format <b>Nama;NIP;Username;Password;Mapel</b> (NIP dan Mapel boleh kosong; beberapa mapel dipisah tanda |, contoh Matematika|Fisika). Gunakan titik koma atau tab sebagai pemisah, bukan koma, karena gelar memakai koma. Username huruf kecil/angka/titik/strip, password minimal 6 karakter. Pengawas yang sudah ada diperbarui (password hanya berubah bila diisi).', ph: 'Budi Santoso, S.Pd.;198001012005011001;budi;rahasia01\nSiti Aminah, M.Pd.;;siti;rahasia02' },
+  pengawas: { title: 'Impor Data Guru', fn: importPengawas, help: 'Satu guru per baris dengan format <b>Nama;NIP;Username;Password;Mapel</b> (NIP dan Mapel boleh kosong; beberapa mapel dipisah tanda |, contoh Matematika|Fisika). Gunakan titik koma atau tab sebagai pemisah, bukan koma, karena gelar memakai koma. Username huruf kecil/angka/titik/strip, password minimal 6 karakter. Pengawas yang sudah ada diperbarui (password hanya berubah bila diisi).', ph: 'Budi Santoso, S.Pd.;198001012005011001;budi;rahasia01\nSiti Aminah, M.Pd.;;siti;rahasia02' },
   ruang: { title: 'Impor Data Ruang', fn: importRuang, help: 'Satu ruang per baris dengan format <b>Nama ruang;Kelas bawaan</b>. Kelas bawaan opsional, pisahkan dengan | (mis. X-1|X-2) dan harus sudah ada di data kelas. Ruang yang sudah ada diperbarui.', ph: 'Ruang 01;X-1|X-2\nRuang 02;X-3' }
 };
 function openImport() {

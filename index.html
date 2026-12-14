@@ -843,11 +843,12 @@ async function createMemoryDB() {
     listPeserta: async () => list('siswa'), savePeserta: async (id, d) => savePes(id, d),
     savePesertaMany: async a => a.forEach(x => savePes(x.id, x.data)), deletePeserta: async id => { del('siswa', id); del('akunPeserta', id); },
     listUjian: async () => list('ujian'), listUjianTingkat: async t => list('ujian', x => [t, 'SEMUA'].includes(x.lingkup)), saveUjian: async (id, d) => set('ujian', id, d),
+    listBanks: async () => list('soalPub', x => x.meta),
     getSoalPub: async id => get('soalPub', id), saveSoalPub: async (id, d) => set('soalPub', id, d), deleteSoalPub: async id => del('soalPub', id), listSoalPub: async r => list('soalPub', x => x.ref === r),
     getSoalKunci: async id => get('soalKunci', id), saveSoalKunci: async (id, d) => set('soalKunci', id, d), deleteSoalKunci: async id => del('soalKunci', id), listSoalKunci: async r => list('soalKunci', x => x.ref === r),
     getJawaban: async (u, p) => get('jawaban', u + '_' + p), saveJawaban: async (u, p, d) => set('jawaban', u + '_' + p, d), listJawaban: async u => list('jawaban', x => x.ujianId === u),
     getUjianAdmin: async id => get('ujian_admin', id), saveUjianAdmin: async (id, d) => set('ujian_admin', id, d),
-    deleteUjian: async id => { del('ujian', id); del('ujian_admin', id); ['sesi', 'nilai', 'pelanggaran', 'soalPub', 'soalKunci', 'jawaban'].forEach(c => list(c, x => x.ujianId === id).forEach(x => del(c, x.id))); },
+    deleteUjian: async id => { del('ujian', id); del('ujian_admin', id); ['sesi', 'nilai', 'pelanggaran', 'jawaban'].forEach(c => list(c, x => x.ujianId === id).forEach(x => del(c, x.id))); },
     getAkses: async h => { const a = get('akses', h), n = Date.now(); return a && (!a.dari || (n >= a.dari && n <= a.sampai)) ? a : null; }, saveAkses: async (h, d) => set('akses', h, d), deleteAkses: async h => del('akses', h),
     getSesi: async (u, p) => get('sesi', u + '_' + p), saveSesi: async (u, p, d) => set('sesi', u + '_' + p, d), deleteSesi: async (u, p) => del('sesi', u + '_' + p),
     listSesi: async u => list('sesi', x => x.ujianId === u), watchSesi: (u, p, cb) => watch('sesi', u + '_' + p, cb),
@@ -895,11 +896,12 @@ function createFirestoreDB(fs, db) {
     // Query satu field dengan "in" tidak memerlukan composite index.
     listUjianTingkat: t => all(query(collection(db, 'ujian'), where('lingkup', 'in', t ? [t, 'SEMUA'] : ['SEMUA']))),
     saveUjian: (id, d) => set('ujian', id, d),
+    listBanks: () => all(query(collection(db, 'soalPub'), where('meta', '==', true))),
     getSoalPub: id => one('soalPub', id), saveSoalPub: (id, d) => set('soalPub', id, d), deleteSoalPub: id => del('soalPub', id), listSoalPub: r => all(query(collection(db, 'soalPub'), where('ref', '==', r))),
     getSoalKunci: id => one('soalKunci', id), saveSoalKunci: (id, d) => set('soalKunci', id, d), deleteSoalKunci: id => del('soalKunci', id), listSoalKunci: r => all(query(collection(db, 'soalKunci'), where('ref', '==', r))),
     getJawaban: (u, p) => one('jawaban', u + '_' + p), saveJawaban: (u, p, d) => set('jawaban', u + '_' + p, d), listJawaban: u => all(byU('jawaban', u)),
     getUjianAdmin: id => one('ujian_admin', id), saveUjianAdmin: (id, d) => set('ujian_admin', id, d),
-    deleteUjian: async id => { const ops = [b => b.delete(ref('ujian', id)), b => b.delete(ref('ujian_admin', id))]; for (const c of ['sesi', 'nilai', 'pelanggaran', 'soalPub', 'soalKunci', 'jawaban']) (await getDocs(byU(c, id))).docs.forEach(d => ops.push(b => b.delete(d.ref))); await bulk(ops); },
+    deleteUjian: async id => { const ops = [b => b.delete(ref('ujian', id)), b => b.delete(ref('ujian_admin', id))]; for (const c of ['sesi', 'nilai', 'pelanggaran', 'jawaban']) (await getDocs(byU(c, id))).docs.forEach(d => ops.push(b => b.delete(d.ref))); await bulk(ops); },
     getAkses: h => one('akses', h), saveAkses: (h, d) => set('akses', h, d), deleteAkses: h => del('akses', h),
     getSesi: (u, p) => one('sesi', u + '_' + p), saveSesi: (u, p, d) => set('sesi', u + '_' + p, d), deleteSesi: (u, p) => del('sesi', u + '_' + p),
     listSesi: u => all(byU('sesi', u)), watchSesi: (u, p, cb) => watch('sesi', u + '_' + p, cb),
@@ -1344,11 +1346,22 @@ ACT.uDup = async b => {
   await busy(b, async () => { try {
     const id = newId(), judul = u.judul + ' (Salinan)', { id: _i, ...rest } = u;
     await DB.saveUjian(id, { ...rest, judul, ruangIds: [], ruangNama: [], aktif: false, lingkup: 'NONAKTIF', draft: false, adaKeluar: true });
-    let fu = sa.formUrl; if (fu && fu.startsWith('native:')) fu = await cbtClone(fu.slice(7), id);
+    const fu = sa.formUrl;
     if (fu) await applyToken({ id, judul, mulai: u.mulai, selesai: u.selesai }, {}, fu, false, { masukOn: u.tokMasukOn !== false, keluarOn: u.tokKeluarOn !== false });
     toast('Duplikat dibuat (nonaktif, belum ada ruang). Klik Ubah pada kartu "' + judul + '" untuk mengatur tingkat, ruang, dan mengaktifkannya.'); PAGES.ujian();
   } catch (x) { toast('Gagal menduplikat: ' + x.message, 'er'); } });
 };
+function bankPick(w, cur) {
+  const F = $('#uf', w), B = S.banks || [], mapel = [...new Set(B.map(b => b.mapel).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+  const dr = readDraft(); if (!cur && dr && dr.v && dr.v.bank) cur = dr.v.bank;
+  $('#bkT', w).innerHTML = `<option value="auto">Sesuai tingkat ujian</option><option value="">Semua tingkat</option>${['X', 'XI', 'XII'].map(t => `<option value="${t}">Kelas ${t}</option>`).join('')}`;
+  $('#bkM', w).innerHTML = `<option value="auto">Sesuai mapel ujian</option><option value="">Semua mapel</option>${mapel.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}`;
+  const fill = () => { const tv = $('#bkT', w).value, mv = $('#bkM', w).value, q = $('#bkQ', w).value.trim().toLowerCase(), ut = F.t.value, um = (F.m.value || '').trim().toLowerCase(), keep = $('#bkS', w).value || cur;
+    const L = B.filter(b => b.ref === keep || ((tv === 'auto' ? (ut === 'SEMUA' || b.tingkat === 'SEMUA' || b.tingkat === ut) : !tv || b.tingkat === 'SEMUA' || b.tingkat === tv) && (mv === 'auto' ? (!um || (b.mapel || '').toLowerCase() === um) : !mv || b.mapel === mv) && (!q || b.nama.toLowerCase().includes(q) || (b.mapel || '').toLowerCase().includes(q))));
+    $('#bkS', w).innerHTML = `<option value="">— pilih bank soal —</option>` + L.map(b => `<option value="${b.ref}" ${b.ref === keep ? 'selected' : ''}>${esc(b.nama)} · ${esc(b.mapel || '-')} · ${tkTxt(b.tingkat)} · ${b.n} soal</option>`).join('');
+    $('#bkC', w).textContent = L.length + ' dari ' + B.length + ' bank soal cocok dengan filter.'; };
+  ['bkT', 'bkM', 'bkQ'].forEach(i => $('#' + i, w).addEventListener('input', fill)); F.t.addEventListener('change', fill); F.m.addEventListener('input', fill); fill();
+}
 function ujianForm(u, src) {
   const s0 = u || src || null; const draft = (!u && !src) ? readDraft() : null;
   const a = u ? (S.adm[u.id] || {}) : {}; const now = Date.now();
@@ -1361,8 +1374,9 @@ function ujianForm(u, src) {
   <div class="two"><label>Jam mulai<input class="inp" type="time" name="jm" required value="${jm}"></label><label>Jam selesai<input class="inp" type="time" name="js" required value="${js}"></label></div>
   <label>Durasi pengerjaan (menit)<input class="inp" type="number" name="d" min="1" max="600" required value="${s0?.durasiMenit || 60}"></label>
   <div class="fldset"><b>Ruang ujian</b><small class="mu"> &mdash; menjadi jadwal pengawas dan BAP</small><label class="ck" style="margin:8px 0;font-weight:700"><input type="checkbox" id="rall" onchange="this.closest('.fldset').querySelectorAll('input[name=rg]').forEach(c=>c.checked=this.checked)"> Pilih semua ruang</label><div class="rchk">${(S.ruangFull || []).map(r => `<label class="ck"><input type="checkbox" name="rg" value="${esc(r.id)}" ${pilih.has(r.id) ? 'checked' : ''}> ${esc(r.nama)}</label>`).join('') || '<span class="mu">Belum ada ruang. Tambahkan di Data Master &rarr; Ruang.</span>'}</div></div>
-  <label>Jenis ujian<select class="inp" name="mode" style="width:100%" onchange="var n=this.value==='native';this.closest('form').querySelector('#fwrap').style.display=n?'none':'';this.closest('form').querySelector('#fwrap textarea').required=!n;this.closest('form').querySelector('#nnote').style.display=n?'':'none'"><option value="forms" ${s0?.mode === 'native' ? '' : 'selected'}>Microsoft Forms 365 (tempel link embed)</option><option value="native" ${s0?.mode === 'native' ? 'selected' : ''}>Soal langsung di aplikasi (tampilan CBT ala TKA)</option></select></label><div class="note info" id="nnote" style="margin:0;display:${s0?.mode === 'native' ? '' : 'none'}">Soal dibuat di menu <b>Bank Soal</b> setelah ujian ini disimpan (ketik langsung atau impor Excel/CSV). Nilai objektif dihitung otomatis.</div>
+  <label>Jenis ujian<select class="inp" name="mode" style="width:100%" onchange="var n=this.value==='native';this.closest('form').querySelector('#fwrap').style.display=n?'none':'';this.closest('form').querySelector('#fwrap textarea').required=!n;this.closest('form').querySelector('#nnote').style.display=n?'':'none'"><option value="forms" ${s0?.mode === 'native' ? '' : 'selected'}>Microsoft Forms 365 (tempel link embed)</option><option value="native" ${s0?.mode === 'native' ? 'selected' : ''}>Soal langsung di aplikasi (tampilan CBT ala TKA)</option></select></label><div id="nnote" class="fldset" style="display:${s0?.mode === 'native' ? '' : 'none'}"><b>Pilih bank soal</b><div class="row wrap gap"><select class="inp" id="bkT" style="max-width:190px"></select><select class="inp" id="bkM" style="max-width:200px"></select><div class="sr">${ic('search', 16)}<input class="inp" id="bkQ" placeholder="Cari bank soal"></div></div><label>Bank soal<select class="inp" name="bank" id="bkS" style="width:100%"></select></label><small class="mu" id="bkC"></small><small class="mu">Belum ada? Buat di menu <b>Bank Soal</b> (bisa langsung impor Word/Excel), lalu kembali ke sini. Satu bank soal boleh dipakai beberapa ujian.</small></div>
   <label id="fwrap" style="display:${s0?.mode === 'native' ? 'none' : ''}">Link / kode embed Microsoft Forms<textarea class="inp" name="f" rows="3" ${s0?.mode === 'native' ? '' : 'required'} placeholder="Tempel kode embed (iframe) atau link dari Share &rarr; Embed di Microsoft Forms">${esc(String(af.formUrl || '').startsWith('native:') ? '' : (af.formUrl || dfu))}</textarea></label><div class="fldset"><label class="ck"><input type="checkbox" name="tmOn" ${s0?.tokMasukOn === false ? '' : 'checked'}> <b>Wajibkan token masuk</b> <small class="mu">(peserta memasukkan token untuk membuka ujian)</small></label><label class="ck"><input type="checkbox" name="tkOn" ${s0?.tokKeluarOn === false ? '' : 'checked'}> <b>Wajibkan token keluar</b> <small class="mu">(peserta memasukkan token saat menekan Keluar/Selesai)</small></label></div>${tokMode() === 'manual' ? `<label>Token masuk (mode manual, 4-12 huruf/angka)<input class="inp" name="tm" maxlength="12" placeholder="Kosongkan untuk dibuat acak" value="${esc(a.seed ? '' : (a.token || ''))}" style="text-transform:uppercase"></label>` : ''}<label>Token keluar (dipakai peserta saat menekan Keluar / Selesai)<input class="inp" name="tk" maxlength="12" placeholder="Kosongkan untuk dibuat acak" value="${esc(a.keluar || '')}" style="text-transform:uppercase"></label><label class="ck"><input type="checkbox" name="a" ${((s0 && !s0.draft) ? s0.aktif : true) ? 'checked' : ''}> Ujian aktif (dapat diakses sesuai jadwal)</label><div class="row end"><button type="button" class="btn ghost" data-close>Batal</button>${(!u || u.draft) ? '<button type="button" class="btn" data-act="uDraftSave">Simpan draf</button>' : ''}<button class="btn pri">Simpan</button></div></form>`, { wide: true });
+  bankPick(w, (S.adm[(u || src || {}).id] ? refFrom(S.adm[(u || src).id]) : '') || '');
   if (!u) {
     const F = $('#uf', w); if (draft) applyDraft(F, draft.v);
     let tm; const sv = () => { clearTimeout(tm); tm = setTimeout(() => saveDraft(F, true), 500); };
@@ -1383,7 +1397,7 @@ function ujianForm(u, src) {
     }
     const tgl = f.get('tg'), mulaiT = new Date(tgl + 'T' + f.get('jm')).getTime(), selesaiT = new Date(tgl + 'T' + f.get('js')).getTime();
     if (!(selesaiT > mulaiT)) return toast('Jam selesai harus setelah jam mulai.', 'er');
-    const nat = f.get('mode') === 'native'; let url = nat ? '' : normForms(f.get('f')); if (!nat && !url) return toast('Link Microsoft Forms tidak valid (harus dari forms.office.com / forms.microsoft.com).', 'er');
+    const nat = f.get('mode') === 'native'; let url = nat ? ('native:' + (f.get('bank') || '')) : normForms(f.get('f')); if (nat && !f.get('bank')) return toast('Pilih bank soal untuk ujian ini.', 'er'); if (!nat && !url) return toast('Link Microsoft Forms tidak valid (harus dari forms.office.com / forms.microsoft.com).', 'er');
     await busy(e.target.querySelector('.pri'), async () => {
       try {
         const id = u?.id || newId(), token = a.token || genToken(), aktif = !!f.get('a'), tingkat = f.get('t'), jamKe = +f.get('jk'), tipe = f.get('tp') === 'LAIN' ? String(f.get('tl') || '').trim() : String(f.get('tp') || '');
@@ -1391,7 +1405,6 @@ function ujianForm(u, src) {
         const bad = []; for (const j of await BAP.db.list('jadwal', [['tanggal', '==', tgl]])) { if (jMine(j, id) || j.jamKe !== jamKe || !ruangIds.includes(j.ruangId)) continue; const px = Object.values(partsOf(j)).find(p => tingkatBentrok(p.tingkat, tingkat)); if (px) bad.push(j.ruangNama + ' (' + px.mapelNama + ', ' + (px.tingkat === 'SEMUA' ? 'semua tingkat' : 'kelas ' + px.tingkat) + ')'); }
         if (bad.length) throw new Error('Bentrok jam ke-' + jamKe + ': ' + bad.slice(0, 4).join('; ') + (bad.length > 4 ? '; dll' : '') + '. Satu ruang hanya bisa dipakai bersama bila tingkat kelasnya berbeda (misal X dan XI); ruang yang sama dengan tingkat yang sama harus beda jam ke-.');
         const mp = await ensureMapel(mapelNama);
-        if (nat) { const old = (u && S.adm[id] && String(S.adm[id].formUrl || '').startsWith('native:')) ? S.adm[id].formUrl : ''; const ref = old ? old.slice(7) : rid(20); if (!old) await DB.saveSoalPub(ref, { ref, ujianId: id, meta: true, order: [], acak: false, acakOpsi: false }); url = 'native:' + ref; }
         await DB.saveUjian(id, { judul, mapel: mapelNama, mapelId: mp.id, tanggal: tgl, jamKe, jamMulai: f.get('jm'), jamSelesai: f.get('js'), ruangIds, ruangNama: ruangIds.map(r => (rm[r] || {}).nama || ''), mulai: mulaiT, selesai: selesaiT, durasiMenit: +f.get('d'), aktif, tingkat, tipe, mode: nat ? 'native' : 'forms', adaKeluar: true, tokMasukOn: !!f.get('tmOn'), tokKeluarOn: !!f.get('tkOn'), lingkup: aktif ? tingkat : 'NONAKTIF', draft: false });
         await applyToken({ id, judul, mulai: mulaiT, selesai: selesaiT }, (u && S.adm[id]) || {}, url, false, { tokMasuk: f.get('tm'), tokKeluar: f.get('tk'), masukOn: !!f.get('tmOn'), keluarOn: !!f.get('tkOn') });
         const blocked = await syncJadwal(id, { tanggal: tgl, jamKe, jamMulai: f.get('jm'), jamSelesai: f.get('js'), mapelId: mp.id, mapelNama, ujianId: id, ujianJudul: judul, jenisUjian: tipe ? tipeLbl(tipe) : '', tingkat }, ruangIds, rm, u?.tanggal);
@@ -1400,8 +1413,8 @@ function ujianForm(u, src) {
     });
   };
 }
-ACT.uAdd = () => ujianForm(null);
-ACT.uEdit = b => ujianForm(C.ujian.find(x => x.id === b.dataset.id));
+ACT.uAdd = async () => { try { S.banks = await bankList(); } catch { S.banks = S.banks || []; } ujianForm(null); };
+ACT.uEdit = async b => { try { S.banks = await bankList(); } catch { S.banks = S.banks || []; } ujianForm(C.ujian.find(x => x.id === b.dataset.id)); };
 ACT.uCopy = async b => { const e = document.querySelector('[data-tk="' + b.dataset.id + '"]'); const t = e ? e.textContent : S.adm[b.dataset.id]?.token; try { await navigator.clipboard.writeText(t); toast('Token disalin.'); } catch { toast('Token: ' + t); } };
 ACT.uCopyOut = async b => { const t = S.adm[b.dataset.id]?.keluar; if (!t) return; try { await navigator.clipboard.writeText(t); toast('Token keluar disalin.'); } catch { toast(t); } };
 ACT.uTokOut = async b => {
@@ -1864,7 +1877,10 @@ function cbtRatio(it, key, ans, kor, b) {
   return 0;
 }
 async function cbtLoadAdmin(ujianId) {
-  const a = await DB.getUjianAdmin(ujianId), ref = refFrom(a); if (!ref) throw new Error('Soal belum dibuat. Buka Data Ujian → Ubah → Simpan.');
+  const a = await DB.getUjianAdmin(ujianId), ref = refFrom(a); if (!ref) throw new Error('Bank soal belum dipilih. Buka Data Ujian → Ubah → pilih Bank soal.');
+  return cbtLoadRef(ref);
+}
+async function cbtLoadRef(ref) {
   const [pub, kunci] = await Promise.all([DB.listSoalPub(ref), DB.listSoalKunci(ref)]), meta = pub.find(x => x.meta) || { ref, order: [] };
   const byId = {}; pub.filter(x => !x.meta).forEach(x => byId[x.itemId] = x); const K = {}; kunci.forEach(k => K[k.itemId] = k);
   return { ref, meta, items: (meta.order || []).map(i => byId[i]).filter(Boolean), keys: K };
@@ -1900,13 +1916,15 @@ ACT.cKor = async b => { await busy(b, async () => { try {
 } catch (x) { toast('Gagal: ' + x.message, 'er'); } }); };
 
 /* ---------- Penggandaan soal saat ujian diduplikat ---------- */
-async function cbtClone(oldRef, newUjianId) {
+async function cbtCloneBank(oldRef, nama) {
   const nr = rid(20), [pub, kunci] = await Promise.all([DB.listSoalPub(oldRef), DB.listSoalKunci(oldRef)]);
-  for (const p of pub) { const { id, ...d } = p; await DB.saveSoalPub(p.meta ? nr : nr + '_' + p.itemId, { ...d, ref: nr, ujianId: newUjianId }); }
-  for (const k of kunci) { const { id, ...d } = k; await DB.saveSoalKunci(nr + '_' + k.itemId, { ...d, ref: nr, ujianId: newUjianId }); }
-  if (!pub.some(p => p.meta)) await DB.saveSoalPub(nr, { ref: nr, ujianId: newUjianId, meta: true, order: [], acak: false, acakOpsi: false });
-  return 'native:' + nr;
+  for (const p of pub) { const { id, ujianId, ...d } = p; await DB.saveSoalPub(p.meta ? nr : nr + '_' + p.itemId, p.meta ? { ...d, ref: nr, nama } : { ...d, ref: nr }); }
+  for (const k of kunci) { const { id, ujianId, ...d } = k; await DB.saveSoalKunci(nr + '_' + k.itemId, { ...d, ref: nr }); }
+  return nr;
 }
+const bankNm = m => m.nama || (C.ujian.find(u => u.id === m.ujianId) || {}).judul || 'Bank soal tanpa nama';
+async function bankList() { await loadUjian(false, true).catch(() => { }); const L = await DB.listBanks(); return L.map(m => { const u = C.ujian.find(x => x.id === m.ujianId) || {}; return { ...m, nama: bankNm(m), mapel: m.mapel || u.mapel || '', tingkat: m.tingkat || u.tingkat || 'SEMUA', n: (m.order || []).length }; }).sort((x, y) => x.nama.localeCompare(y.nama, 'id', { numeric: true })); }
+const tkTxt = t => !t || t === 'SEMUA' ? 'Semua tingkat' : 'Kelas ' + t;
 
 /* ---------- Gambar: kompres sebelum disimpan ---------- */
 async function imgCompress(file) {
@@ -1922,32 +1940,50 @@ async function imgCompress(file) {
 
 /* ---------- Bank Soal (admin) ---------- */
 PAGES.soal = async () => {
-  const el = $('#page'); el.innerHTML = loading(); await loadUjian(true, true);
-  S.sNat = C.ujian.filter(isNative).sort((x, y) => y.mulai - x.mulai);
-  if (!S.sNat.length) { el.innerHTML = `<div class="ph"><h2>Bank Soal</h2></div>${empty('Belum ada ujian berjenis "Soal langsung di aplikasi". Buat lewat Data Ujian → Tambah Ujian → Jenis ujian.')}`; return; }
+  const el = $('#page'); el.innerHTML = loading();
+  try { S.banks = await bankList(); await loadUjian(true, true); const nat = C.ujian.filter(isNative); const adm = await Promise.all(nat.map(u => DB.getUjianAdmin(u.id))); S.bankUse = {}; nat.forEach((u, i) => { const r = refFrom(adm[i]); if (r) (S.bankUse[r] = S.bankUse[r] || []).push(u.judul); }); }
+  catch (x) { el.innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
   S.sfq = S.sfq || ''; S.sfk = S.sfk || ''; S.sfm = S.sfm || ''; S.sjt = S.sjt || ''; S.ssq = S.ssq || '';
-  const mapel = [...new Set(S.sNat.map(u => u.mapel).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
-  el.innerHTML = `<div class="ph"><h2>Bank Soal</h2><div class="row wrap"><button class="btn pri" data-act="sqAdd">${ic('plus', 16)}Tambah soal</button><button class="btn" data-act="sqImp">${ic('upload', 16)}Impor Word / Excel / CSV</button><button class="btn" data-act="sqPrev">${ic('eye', 16)}Pratinjau</button></div></div>
-  <div class="card ufilt"><div class="row wrap gap"><div class="sr">${ic('search', 16)}<input class="inp" id="sfq" placeholder="Cari ujian (judul / mapel)" data-inp="sfq" value="${esc(S.sfq)}"></div><select class="inp" data-inp="sfk" style="max-width:150px"><option value="">Semua tingkat</option>${['X', 'XI', 'XII'].map(t => `<option value="${t}" ${S.sfk === t ? 'selected' : ''}>Kelas ${t}</option>`).join('')}</select><select class="inp" data-inp="sfm" style="max-width:210px"><option value="">Semua mapel</option>${mapel.map(m => `<option value="${esc(m)}" ${S.sfm === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></div>
-  <div class="row wrap gap" style="margin-top:10px"><select class="inp" id="sqPick" data-sel="pickSoal" style="flex:1;min-width:220px"></select><span class="mu" id="sqCnt"></span></div></div>
-  <div id="sqBody">${loading()}</div>`;
-  S.sq = null; S.draw = sqDraw; sqDraw();
+  const mapel = [...new Set(S.banks.map(u => u.mapel).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+  el.innerHTML = `<div class="ph"><h2>Bank Soal</h2><div class="row wrap"><button class="btn pri" data-act="sbNew">${ic('plus', 16)}Bank soal baru</button></div></div>
+  <p class="mu" style="margin:-6px 0 14px">Buat bank soal di sini (ketik soal atau impor Word/Excel/CSV) tanpa perlu membuat Data Ujian lebih dulu. Saat membuat ujian, tinggal pilih bank soalnya.</p>
+  ${S.banks.length ? `<div class="card ufilt"><div class="row wrap gap"><div class="sr">${ic('search', 16)}<input class="inp" id="sfq" placeholder="Cari bank soal" data-inp="sfq" value="${esc(S.sfq)}"></div><select class="inp" data-inp="sfk" style="max-width:150px"><option value="">Semua tingkat</option>${['X', 'XI', 'XII'].map(t => `<option value="${t}" ${S.sfk === t ? 'selected' : ''}>Kelas ${t}</option>`).join('')}</select><select class="inp" data-inp="sfm" style="max-width:210px"><option value="">Semua mapel</option>${mapel.map(m => `<option value="${esc(m)}" ${S.sfm === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></div>
+  <div class="row wrap gap" style="margin-top:10px"><select class="inp" id="sqPick" data-sel="pickSoal" style="flex:1;min-width:220px"></select><span class="mu" id="sqCnt"></span></div></div><div id="sbAct" class="row wrap gap" style="margin:10px 0"></div>
+  <div id="sqBody">${loading()}</div>` : empty('Belum ada bank soal. Klik "Bank soal baru" untuk membuat, lalu tambah soal atau impor dari Word/Excel/CSV.')}`;
+  if (!S.banks.length) return; S.sq = null; S.draw = sqDraw; sqDraw();
 };
-function sqPickList() { const q = (S.sfq || '').toLowerCase(); return (S.sNat || []).filter(u => (!S.sfk || u.tingkat === S.sfk || u.tingkat === 'SEMUA') && (!S.sfm || u.mapel === S.sfm) && (!q || (u.judul || '').toLowerCase().includes(q) || (u.mapel || '').toLowerCase().includes(q))); }
-ACT.pickSoal = t => { S.su = t.value; S.sq = null; S.pg = 1; S.sjt = ''; S.ssq = ''; sqDraw(); };
-ACT.uSoal = b => { S.su = b.dataset.id; S.sfq = ''; S.sfk = ''; S.sfm = ''; S.sq = null; go('soal'); };
-async function sqLoad() { try { S.sq = await cbtLoadAdmin(S.su); S.sq.u = S.su; await ensureMath(S.sq.items); sqDraw(); } catch (x) { const b = $('#sqBody'); if (b) b.innerHTML = `<div class="err">${esc(x.message)}</div>`; } }
+function sqPickList() { const q = (S.sfq || '').toLowerCase(); return (S.banks || []).filter(u => (!S.sfk || u.tingkat === S.sfk || u.tingkat === 'SEMUA') && (!S.sfm || u.mapel === S.sfm) && (!q || (u.nama || '').toLowerCase().includes(q) || (u.mapel || '').toLowerCase().includes(q))); }
+ACT.pickSoal = t => { S.sb = t.value; S.sq = null; S.pg = 1; S.sjt = ''; S.ssq = ''; sqDraw(); };
+ACT.uSoal = b => { const a = S.adm && S.adm[b.dataset.id]; S.sb = refFrom(a) || S.sb; S.sfq = ''; S.sfk = ''; S.sfm = ''; S.sq = null; go('soal'); };
+async function sqLoad() { try { S.sq = await cbtLoadRef(S.sb); S.sq.u = S.sb; await ensureMath(S.sq.items); sqDraw(); } catch (x) { const b = $('#sqBody'); if (b) b.innerHTML = `<div class="err">${esc(x.message)}</div>`; } }
+async function sbReload(sel) { S.banks = await bankList(); if (sel) S.sb = sel; S.sq = null; if (!$('#sqPick')) return go('soal'); sqDraw(); }
+function sbForm(m) {
+  const mp = [...new Set([...(S.mapelList || []), ...(S.banks || []).map(b => b.mapel)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+  const w = openModal(m ? 'Ubah info bank soal' : 'Bank soal baru', `<form id="sbf" class="form"><label>Nama bank soal<input class="inp" name="n" required maxlength="120" placeholder="mis. PTS Ganjil PKN Kelas X" value="${esc(m ? m.nama : '')}"></label><label>Mata pelajaran<input class="inp" name="m" list="sbm" maxlength="80" placeholder="mis. PKN" value="${esc(m ? m.mapel : '')}"><datalist id="sbm">${mp.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label><label>Untuk tingkat<select class="inp" name="t" style="width:100%">${['X', 'XI', 'XII', 'SEMUA'].map(t => `<option value="${t}" ${(m ? m.tingkat : S.sfk || 'X') === t ? 'selected' : ''}>${tkTxt(t)}</option>`).join('')}</select></label><div class="row end"><button type="button" class="btn ghost" data-close>Batal</button><button class="btn pri">Simpan</button></div></form>`);
+  $('#sbf', w).onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target), nama = f.get('n').trim(), mapel = (f.get('m') || '').trim(), tingkat = f.get('t');
+    await busy(e.target.querySelector('.pri'), async () => { try {
+      if (m) { const cur = await DB.getSoalPub(m.ref || m.id), { id: _i, ...d } = cur || {}; await DB.saveSoalPub(m.ref || m.id, { ...d, ref: m.ref || m.id, meta: true, nama, mapel, tingkat }); w.remove(); await sbReload(m.ref || m.id); toast('Info bank soal disimpan.'); }
+      else { const ref = rid(20); await DB.saveSoalPub(ref, { ref, meta: true, nama, mapel, tingkat, order: [], acak: false, acakOpsi: false, dibuat: Date.now() }); S.sfq = ''; S.sfk = ''; S.sfm = ''; S.sjt = ''; S.ssq = ''; w.remove(); await sbReload(ref); toast('Bank soal dibuat. Tambahkan soal atau impor dari file.'); }
+    } catch (x) { toast('Gagal: ' + x.message, 'er'); } }); };
+}
+ACT.sbNew = async () => { if (!S.mapelList) { try { S.mapelList = (await BAP.db.list('mapel')).map(x => x.nama).sort(); } catch { } } sbForm(null); };
+ACT.sbEdit = () => { const m = (S.banks || []).find(b => b.id === S.sb || b.ref === S.sb); if (m) sbForm(m); };
+ACT.sbDup = async b => { const m = (S.banks || []).find(x => x.ref === S.sb); if (!m) return; await busy(b, async () => { try { const nr = await cbtCloneBank(m.ref, m.nama + ' (salinan)'); await sbReload(nr); toast('Bank soal diduplikat.'); } catch (x) { toast('Gagal: ' + x.message, 'er'); } }); };
+ACT.sbDel = async () => { const m = (S.banks || []).find(x => x.ref === S.sb); if (!m) return; const use = S.bankUse[m.ref] || []; if (use.length) return toast('Bank soal ini dipakai ujian: ' + use.slice(0, 3).join(', ') + (use.length > 3 ? ', dll' : '') + '. Ganti bank soal pada ujian tersebut dulu.', 'er');
+  if (!await confirmBox(`Hapus bank soal "${m.nama}" beserta ${m.n} soalnya? Tindakan ini tidak dapat dibatalkan.`, 'Hapus')) return;
+  try { const [p, k] = await Promise.all([DB.listSoalPub(m.ref), DB.listSoalKunci(m.ref)]); for (const x of p) await DB.deleteSoalPub(x.id); for (const x of k) await DB.deleteSoalKunci(x.id); S.sb = ''; await sbReload(); toast('Bank soal dihapus.'); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
 const sqFiltered = () => { const Q = S.sq, q = (S.ssq || '').toLowerCase(); return Q.items.filter(it => (!S.sjt || it.t === S.sjt) && (!q || mathTexts(it).some(o => String(o || '').toLowerCase().includes(q)))); };
 function sqDraw() {
   const L = sqPickList(), pk = $('#sqPick'); if (!pk) return;
-  if (L.length && !L.some(u => u.id === S.su)) { S.su = L[0].id; S.sq = null; }
-  pk.innerHTML = L.map(u => `<option value="${u.id}" ${u.id === S.su ? 'selected' : ''}>${esc(u.judul)} · ${esc(u.mapel || '-')} · ${u.tingkat === 'SEMUA' || !u.tingkat ? 'Semua tingkat' : 'Kelas ' + u.tingkat} · ${dStr(u.mulai)}</option>`).join('');
-  $('#sqCnt').textContent = L.length + ' dari ' + S.sNat.length + ' ujian';
-  const body = $('#sqBody'); if (!L.length) { body.innerHTML = empty('Tidak ada ujian pada filter ini.'); return; }
-  if (!S.sq || S.sq.u !== S.su) { body.innerHTML = loading(); return sqLoad(); }
+  if (L.length && !L.some(u => u.ref === S.sb)) { S.sb = L[0].ref; S.sq = null; }
+  pk.innerHTML = L.map(u => `<option value="${u.ref}" ${u.ref === S.sb ? 'selected' : ''}>${esc(u.nama)} · ${esc(u.mapel || '-')} · ${tkTxt(u.tingkat)} · ${u.n} soal</option>`).join('');
+  $('#sqCnt').textContent = L.length + ' dari ' + S.banks.length + ' bank soal';
+  const body = $('#sqBody'), sa = $('#sbAct'); if (!L.length) { body.innerHTML = empty('Tidak ada bank soal pada filter ini.'); if (sa) sa.innerHTML = ''; return; }
+  if (sa) sa.innerHTML = `<button class="btn pri" data-act="sqAdd">${ic('plus', 16)}Tambah soal</button><button class="btn" data-act="sqImp">${ic('upload', 16)}Impor Word / Excel / CSV</button><button class="btn" data-act="sqPrev">${ic('eye', 16)}Pratinjau</button><button class="btn" data-act="sbEdit">${ic('edit', 16)}Ubah info</button><button class="btn" data-act="sbDup">${ic('copy', 16)}Duplikat bank</button><button class="btn dan" data-act="sbDel">${ic('trash', 16)}Hapus bank</button>`;
+  if (!S.sq || S.sq.u !== S.sb) { body.innerHTML = loading(); return sqLoad(); }
   const Q = S.sq, tot = Q.items.reduce((s, i) => s + (+i.bobot || 1), 0), cnt = {}; Q.items.forEach(i => cnt[i.t] = (cnt[i.t] || 0) + 1);
   if (!$('#sqList')) body.innerHTML = `<div id="sqSum"></div><div class="card ufilt" style="margin-top:10px"><div class="row wrap gap"><div class="sr">${ic('search', 16)}<input class="inp" id="ssq" placeholder="Cari isi soal" data-inp="ssq" value="${esc(S.ssq)}"></div><select class="inp" data-inp="sjt" style="max-width:200px"><option value="">Semua jenis soal</option>${Object.entries(NT).map(([k, v]) => `<option value="${k}" ${S.sjt === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div><div id="sqList" style="margin-top:10px"></div><div id="pgn" class="pgn"></div>`;
-  $('#sqSum').innerHTML = `<div class="card"><div class="row wrap gap" style="justify-content:space-between"><div><b>${Q.items.length} soal</b> <span class="mu">· total bobot ${tot} · ${Object.keys(cnt).map(t => NT[t] + ' ' + cnt[t]).join(', ') || 'belum ada soal'}</span></div><div class="row wrap gap"><label class="ck"><input type="checkbox" data-sel="sqSet" data-k="acak" ${Q.meta.acak ? 'checked' : ''}> Acak urutan soal</label><label class="ck"><input type="checkbox" data-sel="sqSet" data-k="acakOpsi" ${Q.meta.acakOpsi ? 'checked' : ''}> Acak pilihan jawaban</label></div></div></div>`;
+  $('#sqSum').innerHTML = `<div class="card"><div class="mu" style="margin-bottom:6px">Dipakai oleh ujian: ${(S.bankUse[Q.ref] || []).length ? esc((S.bankUse[Q.ref] || []).join(', ')) : '<i>belum dipakai</i>'}</div><div class="row wrap gap" style="justify-content:space-between"><div><b>${Q.items.length} soal</b> <span class="mu">· total bobot ${tot} · ${Object.keys(cnt).map(t => NT[t] + ' ' + cnt[t]).join(', ') || 'belum ada soal'}</span></div><div class="row wrap gap"><label class="ck"><input type="checkbox" data-sel="sqSet" data-k="acak" ${Q.meta.acak ? 'checked' : ''}> Acak urutan soal</label><label class="ck"><input type="checkbox" data-sel="sqSet" data-k="acakOpsi" ${Q.meta.acakOpsi ? 'checked' : ''}> Acak pilihan jawaban</label></div></div></div>`;
   const F = sqFiltered(), act = !!(S.sjt || S.ssq), pgL = paginate(F), keep = document.activeElement && document.activeElement.id === 'ssq';
   $('#sqList').innerHTML = pgL.length ? pgL.map(it => { const i = Q.items.indexOf(it); return `<div class="card sq"><div class="row wrap gap" style="justify-content:space-between;align-items:flex-start"><div><b>No. ${i + 1}</b> ${badge(NT[it.t], 'blue')} <span class="mu">bobot ${+it.bobot || 1}</span>${it.img ? ' <span class="mu">· ada gambar</span>' : ''}</div><div class="row gap">${act ? '' : `<button class="ib" data-act="sqUp" data-id="${it.itemId}" title="Naikkan" ${i ? '' : 'disabled'}>&uarr;</button><button class="ib" data-act="sqDown" data-id="${it.itemId}" title="Turunkan" ${i < Q.items.length - 1 ? '' : 'disabled'}>&darr;</button>`}<button class="ib" data-act="sqEdit" data-id="${it.itemId}" title="Ubah / sisipkan gambar">${ic('edit', 17)}</button><button class="ib" data-act="sqDup" data-id="${it.itemId}" title="Duplikat">${ic('copy', 17)}</button><button class="ib" data-act="sqDel" data-id="${it.itemId}" title="Hapus">${ic('trash', 17)}</button></div></div><div style="margin:6px 0">${/\$/.test(it.q || '') ? mt(it.q) : nl2br(String(it.q || '').slice(0, 220)) + (String(it.q || '').length > 220 ? '…' : '')}</div><small class="mu">Kunci: <b>${esc(keyText(it, Q.keys[it.itemId]))}</b></small></div>`; }).join('') : empty(Q.items.length ? 'Tidak ada soal pada filter ini.' : 'Belum ada soal. Klik "Tambah soal" atau "Impor Word / Excel / CSV".');
   if (!F.length) { const pg = $('#pgn'); if (pg) pg.innerHTML = ''; }
@@ -1961,14 +1997,14 @@ function keyText(it, k) {
   if (it.t === 'bs') return (K || []).map(v => v ? (it.bsl || ['Benar'])[0] : (it.bsl || ['', 'Salah'])[1]).join(' / ');
   if (it.t === 'isian') return (K || []).join(' | '); if (it.t === 'jodoh') return (it.left || []).length + ' pasangan'; return 'dinilai manual';
 }
-const sqMeta = async () => { const Q = S.sq; const { id: _x, ...m } = Q.meta; await DB.saveSoalPub(Q.ref, { ...m, ref: Q.ref, ujianId: S.su, meta: true }); };
+const sqMeta = async () => { const Q = S.sq; const { id: _x, ...m } = Q.meta; await DB.saveSoalPub(Q.ref, { ...m, ref: Q.ref, meta: true }); const b = (S.banks || []).find(x => x.ref === Q.ref); if (b) b.n = (Q.meta.order || []).length; };
 ACT.sqSet = async t => { S.sq.meta[t.dataset.k] = t.checked; try { await sqMeta(); toast('Pengaturan disimpan.'); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
 const sqMove = async (id, d) => { const o = S.sq.meta.order, i = o.indexOf(id), j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; try { await sqMeta(); await sqLoad(); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
 ACT.sqUp = b => sqMove(b.dataset.id, -1); ACT.sqDown = b => sqMove(b.dataset.id, 1);
 ACT.sqDel = async b => { const id = b.dataset.id; if (!await confirmBox('Hapus soal ini?', 'Hapus')) return; try { const Q = S.sq; await DB.deleteSoalPub(Q.ref + '_' + id); await DB.deleteSoalKunci(Q.ref + '_' + id); Q.meta.order = Q.meta.order.filter(x => x !== id); await sqMeta(); await sqLoad(); toast('Soal dihapus.'); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
 ACT.sqDup = async b => { try { const Q = S.sq, it = Q.items.find(x => x.itemId === b.dataset.id), k = Q.keys[it.itemId], nid = rid(8), { id, ...d } = it, { id: i2, ...kd } = k || {}; await sqPut(nid, { ...d, itemId: nid }, { ...kd, itemId: nid }, it.itemId); toast('Soal diduplikat.'); } catch (x) { toast('Gagal: ' + x.message, 'er'); } };
 async function sqPut(itemId, pub, key, afterId) {
-  const Q = S.sq; await DB.saveSoalPub(Q.ref + '_' + itemId, { ...pub, ref: Q.ref, ujianId: S.su, itemId }); await DB.saveSoalKunci(Q.ref + '_' + itemId, { ...key, ref: Q.ref, ujianId: S.su, itemId });
+  const Q = S.sq; await DB.saveSoalPub(Q.ref + '_' + itemId, { ...pub, ref: Q.ref, itemId }); await DB.saveSoalKunci(Q.ref + '_' + itemId, { ...key, ref: Q.ref, itemId });
   if (!Q.meta.order.includes(itemId)) { const o = Q.meta.order, i = afterId ? o.indexOf(afterId) : -1; if (i >= 0) o.splice(i + 1, 0, itemId); else o.push(itemId); await sqMeta(); }
   await sqLoad();
 }

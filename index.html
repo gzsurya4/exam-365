@@ -627,10 +627,11 @@ background:#DDE8E6!important;color:#2F4A44}
 #app .card.uc .spc.d{background:#fff!important;color:#475569!important;border:1px solid #E2E8F0}
 #app .card.uc .tok{background:#fff;border:1px solid #E2E8F0;color:#0D47A1}
 #app .card.uc .rdd,#app .card.uc summary,#app .card.uc details{background:rgba(255,255,255,.75)!important}
-#app .card.uc .btn{background:#fff}
+#app .card.uc .btn:not(.pri){background:#fff}
 
 /* ===== CBT: ujian langsung di aplikasi (gaya TKA) ===== */
-#app .exam .cbwrap{flex:1;min-height:0;overflow:auto;background:#fff;-webkit-overflow-scrolling:touch}
+#app .ebody{min-height:0;overflow:hidden}
+#app .exam .cbwrap{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;background:#fff;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
 #app .exam .cbwrap input,#app .exam .cbwrap textarea,#app .exam .cbwrap select{-webkit-user-select:text;user-select:text}
 .cb{--cbfs:17px;max-width:1180px;margin:0 auto;padding:14px 16px 24px;color:#1e293b}
 .cb-bar{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:10px;border-bottom:2px solid #e2e8f0}
@@ -1637,11 +1638,11 @@ ACT.hImp = () => {
 
 /* ===================== PESERTA: BERANDA, KERJAKAN, RIWAYAT ===================== */
 PAGES.beranda = async () => {
-  const el = $('#page'); el.innerHTML = loading(); const uj = (await loadUjianPeserta()).filter(u => u.aktif).sort((a, b) => a.mulai - b.mulai); const now = srv();
+  const el = $('#page'); el.innerHTML = loading(); const uj = (await loadUjianPeserta()).filter(u => u.aktif && !u.arsip).sort((a, b) => a.mulai - b.mulai); const now = srv();
   el.innerHTML = `${fsNotice()}<div class="ph"><h2>Halo, ${esc(S.user.nama)}</h2></div><div class="card"><h3>Jadwal ujian</h3>${uj.length ? `<div class="tw"><table class="tbl"><thead><tr><th>Ujian</th><th>Jadwal</th><th>Durasi</th><th>Status</th></tr></thead><tbody>${uj.map(u => { const s = UJB[ujStatus(u, now)]; return `<tr><td><b>${esc(u.judul)}</b><br><small class="mu">${esc(u.mapel)}</small></td><td>${fmtDT(u.mulai)}<br><small class="mu">s.d. ${fmtDT(u.selesai)}</small></td><td>${u.durasiMenit} menit</td><td>${badge(s[0], s[1])}</td></tr>`; }).join('')}</tbody></table></div>` : empty(tingkatOf(S.user.kelas) ? 'Belum ada jadwal ujian.' : 'Belum ada jadwal ujian. Kelas Anda (' + (S.user.kelas || 'kosong') + ') belum dikenali; hubungi admin agar nama kelas diawali X, XI, atau XII.')}</div><div class="card"><h3>Tata tertib</h3><ul style="margin:0;padding-left:18px">${S.cfg.tataTertib.split('\n').filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><button class="btn pri" data-act="nav" data-k="kerjakan">${ic('play', 16)}Kerjakan Ujian</button>`;
 };
 PAGES.kerjakan = async () => {
-  const el = $('#page'); el.innerHTML = loading(); const uj = (await loadUjianPeserta()).filter(u => u.aktif).sort((a, b) => a.mulai - b.mulai);
+  const el = $('#page'); el.innerHTML = loading(); const uj = (await loadUjianPeserta()).filter(u => u.aktif && !u.arsip).sort((a, b) => a.mulai - b.mulai);
   const ss = await Promise.all(uj.map(u => DB.getSesi(u.id, S.user.id))); const now = srv();
   const card = (u, i) => { const st = ujStatus(u, now), x = ss[i]; let act;
     if (x && x.status === 'selesai') act = badge('Sudah dikerjakan', 'green');
